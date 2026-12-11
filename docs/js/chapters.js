@@ -233,6 +233,8 @@ const CHAPTERS = [
         <tr><td>מגנטיזציה</td><td>הרכב x<sub>A</sub> (קבוע!)</td></tr>
         <tr><td>מגנטיזציה מתחלפת</td><td>פרמטר סדר ψ</td></tr>
         <tr><td>שדה h</td><td>פוטנציאל כימי (כאן: ההרכב קבוע)</td></tr>
+        <tr><td>היפוך ספין ↑↔↓</td><td>❌ אסור – במקומו <b>שני אטומים מחליפים מקום</b></td></tr>
+        <tr><td>T = 0 / T → ∞</td><td>סדר מושלם / פיזור אקראי</td></tr>
       </table>
       <div class="eq">E = J Σ<sub>⟨ij⟩</sub> σ<sub>i</sub>σ<sub>j</sub> + קבוע</div>
       <p class="cap">J &gt; 0: זוג שונה (σσ = −1) מוריד אנרגיה ⇒ <b>סדר</b>. J &lt; 0: זוג זהה עדיף ⇒ <b>הפרדת פאזות</b>.</p>
@@ -252,6 +254,44 @@ const CHAPTERS = [
     </div>
     <div class="labslot"></div>
   </div>
+  <h2>אז זו עדיין סימולציית מונטה קרלו של איזינג?</h2>
+  <p class="lead"><b>כן – בדיוק.</b> ה"ספין" כאן הוא לא כיוון של מגנט אלא <b>סוג האטום</b> באתר: <span class="ltr">σ = +1</span> פירושו אטום A (נחושת), ו-<span class="ltr">σ = −1</span> פירושו אטום B (אבץ או זהב). לכל אתר עדיין יש בדיוק שתי אפשרויות, והמתמטיקה זהה.</p>
+  <table class="t">
+    <tr><th>רכיב</th><th>איזינג במגנט</th><th>כאן (סגסוגת)</th></tr>
+    <tr><td>המודל</td><td><span class="ltr">H = J Σ σ<sub>i</sub>σ<sub>j</sub></span> על סריג</td><td>אותו המילטוניאן, אותם <span class="ltr">σ = ±1</span> ✔</td></tr>
+    <tr><td>המודל הסטטיסטי</td><td>אנסמבל קנוני, <span class="ltr">P ∝ e<sup>−E/k<sub>B</sub>T</sup></span></td><td>זהה ✔</td></tr>
+    <tr><td>השיטה</td><td>שרשרת מרקוב (MCMC)</td><td>זהה ✔</td></tr>
+    <tr><td>כלל הקבלה</td><td>Metropolis: <span class="ltr">min(1, e<sup>−ΔE/T</sup>)</span></td><td>זהה ✔</td></tr>
+    <tr><td>המדידות</td><td>ממוצעים, C, χ, בינדר</td><td>זהה ✔</td></tr>
+    <tr><td><b>סוג הצעד</b></td><td>הופכים ספין אחד (Glauber / Metropolis)</td><td><b>מחליפים שני ספינים הפוכים</b> (Kawasaki) – ההרכב נשמר</td></tr>
+  </table>
+  <div class="grid2">
+    <div class="callout good"><b>ההבדל היחיד: סוג הצעד</b>Kawasaki (1966) אינו מודל אחר אלא גרסה סטנדרטית של מונטה קרלו איזינג – <b>"איזינג עם מגנטיזציה שמורה"</b> – שהוצעה בדיוק לסגסוגות. כלל הקבלה הוא עדיין Metropolis ו-detailed balance מתקיים, לכן נדגמת אותה התפלגות בולצמן, רק בהרכב קבוע.</div>
+    <div class="callout"><b>למה זה לא "מקלקל" את המעבר?</b>מה שנשמר הוא <b>ההרכב</b> (המגנטיזציה הרגילה). פרמטר הסדר הוא דבר אחר – <b>המגנטיזציה המתחלפת</b> (האם A יושב על תת-הסריג שלו) – והוא חופשי לגמרי להשתנות. לכן המעבר מתרחש באותה טמפרטורה.</div>
+  </div>
+  <div class="grid2">
+    <div class="callout"><b>בלי אינטראקציות (<span class="ltr">J = 0</span>)</b>אין העדפה לשכנים: <b>תמיסה מוצקה אידאלית</b> – המקבילה של פרמגנט אידאלי. אין מעבר בשום טמפרטורה, ψ = 0 תמיד, ואנטרופיית הערבוב היא <span class="ltr">−k<sub>B</sub>[x ln x + (1−x) ln(1−x)]</span>.
+      <div style="margin-top:8px"><button class="btn bJ0">נסו: J = 0 ▶</button></div></div>
+    <div class="callout"><b>עם אינטראקציות (J ≠ 0)</b><span class="ltr">J &gt; 0</span>: <b>סדר</b> (B2, L1₂) עם מעבר פאזה. <span class="ltr">J &lt; 0</span>: <b>הפרדת פאזות</b>. J<sub>2</sub> (שכנים שניים, ב"הגדרות מתקדמות") משנה את המבנה ואת סוג המעבר.</div>
+  </div>
+  <details class="deep"><summary>להעמקה: הגזירה – מאנרגיות קשר להמילטוניאן של איזינג</summary><div>
+    <p>מגדירים משתנה תפוסה <span class="ltr">c = (1+σ)/2</span> (c=1 אם יושב A, c=0 אם B). האנרגיה של קשר אחד היא:</p>
+    <div class="eq ltr">E<sub>ij</sub> = c<sub>i</sub>c<sub>j</sub>V<sub>AA</sub> + (1−c<sub>i</sub>)(1−c<sub>j</sub>)V<sub>BB</sub> + [c<sub>i</sub>(1−c<sub>j</sub>) + c<sub>j</sub>(1−c<sub>i</sub>)]V<sub>AB</sub></div>
+    <p>מציבים c = (1+σ)/2 ופותחים סוגריים:</p>
+    <div class="eq ltr">E<sub>ij</sub> = ¼(V<sub>AA</sub>+V<sub>BB</sub>−2V<sub>AB</sub>)·σ<sub>i</sub>σ<sub>j</sub> + ¼(V<sub>AA</sub>−V<sub>BB</sub>)·(σ<sub>i</sub>+σ<sub>j</sub>) + קבוע</div>
+    <ul>
+      <li>האיבר הראשון הוא <b>הצימוד J</b> של איזינג.</li>
+      <li>האיבר השני הוא "שדה" שתלוי רק בכמות האטומים מכל סוג. ההרכב קבוע, ולכן הוא קבוע ואינו משפיע על דבר.</li>
+    </ul>
+  </div></details>
+  <details class="deep"><summary>להעמקה: איך יודעים שזה באמת איזינג? (אימות)</summary><div>
+    <p>אם הסימולציה לא הייתה איזינג, המספרים לא היו מתאימים לתוצאות הידועות של המודל:</p>
+    <ul>
+      <li><b>סריג ריבועי, הרכב ½:</b> פרמטר הסדר מתאים לפתרון <b>המדויק של אונסאגר</b> – למשל ψ = 0.911 מול 0.911 ב-T = 2.0.</li>
+      <li><b>סריג bcc:</b> חיתוך קומולנט בינדר נותן T<sub>c</sub> = <b>6.3544</b>, בדיוק הערך הידוע של איזינג על bcc.</li>
+    </ul>
+    <p>כל האימותים מפורטים בפרק "מתחת למכסה".</p>
+  </div></details>
   <details class="deep"><summary>להעמקה: למה דווקא e<sup>−ΔE/kT</sup>? (detailed balance)</summary><div>
     <p>רוצים שכל סידור σ יופיע בתדירות בולצמן <span class="ltr">P(σ) ∝ e<sup>−E(σ)/kT</sup></span>. מספיק לדרוש שבשיווי משקל "התנועה" בין כל שני סידורים מאוזנת:
     <span class="ltr">P(a)·W(a→b) = P(b)·W(b→a)</span>. כלל מטרופוליס <span class="ltr">W = min(1, e<sup>−ΔE/kT</sup>)</span> מקיים זאת בדיוק. כך ממוצע לאורך הסימולציה = ממוצע תרמודינמי, בלי לחשב את פונקציית החלוקה Z (סכום על 2<sup>N</sup> סידורים).</p>
@@ -264,12 +304,17 @@ const CHAPTERS = [
       root.querySelector('.oAA').textContent = a.toFixed(2); root.querySelector('.oBB').textContent = b.toFixed(2); root.querySelector('.oAB').textContent = c.toFixed(2);
       const J = (a + b - 2 * c) / 4; root.querySelector('.oJ').textContent = J.toFixed(3); this.J = J;
       const v = root.querySelector('.jverdict');
-      v.className = 'callout ' + (J > 0.01 ? 'good' : J < -0.01 ? 'warn' : '');
+      v.className = 'callout jverdict ' + (J > 0.01 ? 'good' : J < -0.01 ? 'warn' : '');
       v.innerHTML = J > 0.01 ? '<b>J > 0 ⇒ סדר</b>אטומים שונים "אוהבים" זה את זה: בקירור ייווצר לוח שחמט (כמו פליז β).'
         : J < -0.01 ? '<b>J < 0 ⇒ הפרדת פאזות</b>אטומים זהים מתקבצים: אזור עשיר ב-A ואזור עשיר ב-B (כמו שמן ומים).'
         : '<b>J ≈ 0 ⇒ תמיסה אידאלית</b>אין העדפה: אקראי בכל טמפרטורה (פתרון מדויק, ללא מעבר).';
     };
     root.querySelectorAll('.vAA,.vBB,.vAB').forEach(s => s.oninput = upd); upd();
+    root.querySelector('.bJ0').onclick = () => {
+      ['.vAA', '.vBB', '.vAB'].forEach(q => root.querySelector(q).value = -1); upd();
+      root.querySelector('.bapplyJ').click();
+      root.querySelector('.labslot').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
     root.querySelector('.bapplyJ').onclick = () => {
       // keep T fixed in units of |J| so the comparison is fair
       const J = this.J, T = 0.6 * 2.269 * Math.max(Math.abs(J), 0.05);
