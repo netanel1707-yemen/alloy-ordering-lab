@@ -1,0 +1,52 @@
+/* Router: builds the table of contents, renders a chapter, mounts the shared live lab. */
+(() => {
+  const toc = document.getElementById('toc'), main = document.getElementById('main');
+  const lab = new Lab();
+  let current = null;
+
+  let lastGroup = null;
+  CHAPTERS.forEach((c, i) => {
+    if (c.group !== lastGroup) { toc.insertAdjacentHTML('beforeend', `<div class="group">${c.group}</div>`); lastGroup = c.group; }
+    toc.insertAdjacentHTML('beforeend', `<a href="#${c.id}" data-id="${c.id}" class="${c.star ? 'star' : ''}"><span class="n">${i}</span>${c.title}</a>`);
+  });
+
+  function show(id) {
+    const i = Math.max(0, CHAPTERS.findIndex(c => c.id === id)), ch = CHAPTERS[i];
+    if (current && current.leave) current.leave(lab);
+    current = ch;
+    toc.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.id === ch.id));
+    const prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
+    main.innerHTML = `<section class="chapter">${ch.html()}
+      <div class="chapnav">
+        ${next ? `<a class="btn primary" href="#${next.id}">הבא: ${next.title} ←</a>` : '<span></span>'}
+        ${prev ? `<a class="btn" href="#${prev.id}">→ ${prev.title}</a>` : '<span></span>'}
+      </div>
+      <footer>Alloy Ordering Lab · מודל איזינג + מונטה קרלו · כל המספרים בכלי מוסברים בפרק "מתחת למכסה".</footer></section>`;
+    const slot = main.querySelector('.labslot');
+    if (slot && ch.preset) lab.mount(slot, ch.preset);
+    else if (!slot) { lab.pause(); if (lab.el.parentNode) lab.el.remove(); }
+    main.querySelectorAll('.showme').forEach(b => b.onclick = () => {
+      lab.mount(main.querySelector('.labslot'), { reload: true, ...JSON.parse(b.dataset.preset) });
+      lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    ch.setup && ch.setup(main, lab);
+    window.scrollTo({ top: 0 });
+  }
+
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  document.getElementById('theme').onclick = () => {
+    const d = document.documentElement, dark = d.dataset.theme !== 'dark';
+    d.dataset.theme = dark ? 'dark' : ''; localStorage.setItem('theme', dark ? 'dark' : '');
+    show(current.id);
+  };
+  document.getElementById('present').onclick = () => document.body.classList.toggle('present');
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input,select,textarea')) return;
+    const i = CHAPTERS.indexOf(current);
+    if (e.key === 'PageDown' || (e.key === 'ArrowLeft' && e.altKey)) location.hash = CHAPTERS[Math.min(i + 1, CHAPTERS.length - 1)].id;
+    if (e.key === 'PageUp' || (e.key === 'ArrowRight' && e.altKey)) location.hash = CHAPTERS[Math.max(i - 1, 0)].id;
+    if (e.key === ' ' && lab.el.isConnected) { e.preventDefault(); lab.running ? lab.pause() : lab.run(); }
+  });
+  if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+  show(location.hash.slice(1) || CHAPTERS[0].id);
+})();

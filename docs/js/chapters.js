@@ -1,0 +1,573 @@
+/*
+ * Chapter content (Hebrew). Each chapter: text + where the live lab sits + research-data charts.
+ * Text source: notes/phase_transition_explainer.md
+ */
+const R = () => window.RESEARCH || {};
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const PAL = () => [css('--accent'), css('--A'), css('--bad'), css('--good'), css('--muted')];
+
+function chartIn(root, sel, opt, series, extra) {
+  const cv = root.querySelector(sel); if (!cv) return;
+  const c = new Chart(cv, opt); c.set(series, extra); return c;
+}
+function noData(root, sel, txt = 'נתוני המחקר עבור גרף זה עדיין בריצה על ה-GPU ויתווספו בעדכון הבא.') {
+  const cv = root.querySelector(sel); if (cv) cv.parentElement.innerHTML = `<div class="cap" style="padding:20px">${txt}</div>`;
+}
+// pick temperature index with maximal specific heat
+const argmax = a => a.reduce((b, v, i) => v > a[b] ? i : b, 0);
+
+const MODEL_BOX = {
+  base: {
+    yes: ['קיום מעבר סדר–אי-סדר וטמפרטורה קריטית סופית', 'סוג המעבר (חד/חלק) מתוך הסריג וההרכב בלבד', 'תנודות, סדר קצר-טווח, מעריכים קריטיים (אוניברסליות)'],
+    no: ['T<sub>c</sub> מוחלטת בקלווין – דורש כיול J מניסוי', 'עיוות סריג, הבדלי גודל אטומים, ויברציות', 'זמן פיזיקלי בשניות (דיפוזיה דרך חללים)'],
+  },
+};
+function modelBox(yes, no) {
+  return `<div class="modelbox"><div class="yes"><h4>✔ מה מודל איזינג מסביר כאן</h4><ul>${yes.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="miss"><h4>✘ מה חסר במודל</h4><ul>${no.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="foot">בהמשך יתווספו לכלי "מודלים משלימים" (CVM, עיוות סריג ועוד) שסוגרים את השורות בעמודה השמאלית.</div></div>`;
+}
+const showme = (label, preset) => `<button class="btn small showme" data-preset='${JSON.stringify(preset)}'>▶ הראה לי: ${label}</button>`;
+
+const CHAPTERS = [
+// ============================================================================ 0
+{ id: 'intro', group: 'פתיחה', title: 'מודל אחד, הרבה עולמות',
+  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'random', color: 'species', tab: 'time', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 0 · פתיחה</div>
+  <h1>מעבר פאזה מסוג סדר–אי-סדר בסגסוגות</h1>
+  <p class="lead">כשמחממים פליז (נחושת+אבץ) מעל ‎~740 K האטומים מאבדים את הסדר שלהם – בלי להתיך, בלי לשנות צורה.
+  בסגסוגת Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. בכלי הזה נבין למה מעבר אחד <b>חלק</b> והשני <b>חד</b>,
+  מה קורה ל<b>תנודות</b> ליד המעבר, ואיך כל זה יוצא ממודל פשוט אחד: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
+  <div class="labslot"></div>
+  <h2>אותו מודל – פירושים שונים</h2>
+  <p>במודל איזינג לכל אתר בסריג יש <b>שני מצבים</b> (σ = ±1) ויש <b>אינטראקציה בין שכנים</b>. המתמטיקה לא "יודעת" מה σ מייצג – לחצו כדי להחליף פירוש:</p>
+  <div class="worlds">
+    <div class="world on" data-color="species"><b>⚛ סגסוגת</b><small>+1 = Cu, −1 = Zn. J = העדפה כימית. <b>הנושא שלנו.</b></small></div>
+    <div class="world" data-color="spin"><b>🧲 מגנט</b><small>+1 = ↑, −1 = ↓. המקור ההיסטורי (1925): מעבר קירי.</small></div>
+    <div class="world" data-color="gas"><b>💧 גז סריג</b><small>+1 = מולקולה, −1 = ריק. עיבוי נוזל–גז.</small></div>
+    <div class="world" data-color="domain"><b>🎨 תחומים</b><small>צביעה לפי תת-סריג: רואים איזה "לוח שחמט" נבחר בכל אזור.</small></div>
+  </div>
+  <div class="callout"><b>למה זה חשוב?</b> התוצאות תלויות רק בסריג, בממד ובסימטריה – לא במה ש-σ מייצג. לכן מה שנלמד כאן על סגסוגות תקף גם למגנטים ולנוזלים באותה מחלקת סימטריה (<b>אוניברסליות</b>, פרק 5).</div>
+  <h2>מה נעשה בכלי</h2>
+  <div class="grid3">
+    <div class="card"><b>🔬 סימולציה חיה</b><p class="cap">מונטה קרלו רץ בדפדפן שלכם. משנים טמפרטורה, הרכב, סריג – ורואים את הסדר נוצר ונהרס.</p><span class="pill livep">חי</span></div>
+    <div class="card"><b>📊 נתוני מחקר</b><p class="cap">ריצות גדולות על GPU: מאות רפליקות, כמה גדלי סריג, פסי שגיאה. עליהן נשענות המסקנות הכמותיות.</p><span class="pill data">GPU</span></div>
+    <div class="card"><b>📐 תאוריה</b><p class="cap">שדה ממוצע (Bragg–Williams), תורת לנדאו, ופתרון מדויק (אונסאגר) – ואיפה כל אחת צודקת או טועה.</p></div>
+  </div>
+  ${modelBox(MODEL_BOX.base.yes, MODEL_BOX.base.no)}`,
+  setup(root, lab) {
+    root.querySelectorAll('.world').forEach(w => w.onclick = () => {
+      root.querySelectorAll('.world').forEach(x => x.classList.toggle('on', x === w));
+      const c = w.dataset.color; lab.clickSeg('color', c);
+      if (c === 'spin' && lab.p.L > 24) lab.load({ L: 20, Tr: lab.p.T / lab.tc(), autorun: true });
+      if (lab.running === false) lab.run();
+    });
+  } },
+
+// ============================================================================ 1
+{ id: 'model', group: 'המודל', title: 'סגסוגת כמודל איזינג',
+  preset: { lattice: 'square', L: 24, xA: 0.5, Tr: 0.6, init: 'random', color: 'species', tab: 'time', autorun: false },
+  html: () => `
+  <div class="kicker">פרק 1 · המודל</div>
+  <h1>מאנרגיות קשר למודל איזינג</h1>
+  <p class="lead">לכל זוג שכנים יש אנרגיית קשר: V<sub>AA</sub>, V<sub>BB</sub> או V<sub>AB</sub>. כל מה שמשנה למעבר הוא <b>צירוף אחד</b> שלהן – J.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">שחקו עם אנרגיות הקשר</h3>
+      <div class="ctl" style="border:0;padding:0">
+        <div class="sl"><span>V<sub>AA</sub></span><input type="range" class="vAA" min="-2" max="0" step="0.05" value="-1"><output class="oAA"></output></div>
+        <div class="sl"><span>V<sub>BB</sub></span><input type="range" class="vBB" min="-2" max="0" step="0.05" value="-1"><output class="oBB"></output></div>
+        <div class="sl"><span>V<sub>AB</sub></span><input type="range" class="vAB" min="-2" max="0" step="0.05" value="-1.5"><output class="oAB"></output></div>
+      </div>
+      <div class="eq">J = (V<sub>AA</sub> + V<sub>BB</sub> − 2V<sub>AB</sub>) / 4 = <b class="oJ"></b></div>
+      <div class="callout jverdict"></div>
+      <button class="btn primary bapplyJ">החל על הסימולציה ▶</button>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">המילון</h3>
+      <table class="t">
+        <tr><th>מגנט</th><th>סגסוגת</th></tr>
+        <tr><td>ספין σ = ±1</td><td>אטום A / B</td></tr>
+        <tr><td>J (צימוד)</td><td>העדפה כימית לשכן שונה</td></tr>
+        <tr><td>מגנטיזציה</td><td>הרכב x<sub>A</sub> (קבוע!)</td></tr>
+        <tr><td>מגנטיזציה מתחלפת</td><td>פרמטר סדר ψ</td></tr>
+        <tr><td>שדה h</td><td>פוטנציאל כימי (כאן: ההרכב קבוע)</td></tr>
+      </table>
+      <div class="eq">E = J Σ<sub>⟨ij⟩</sub> σ<sub>i</sub>σ<sub>j</sub> + קבוע</div>
+      <p class="cap">J &gt; 0: זוג שונה (σσ = −1) מוריד אנרגיה ⇒ <b>סדר</b>. J &lt; 0: זוג זהה עדיף ⇒ <b>הפרדת פאזות</b>.</p>
+    </div>
+  </div>
+  <h2>צעד מונטה קרלו אחד (Kawasaki)</h2>
+  <div class="grid2">
+    <div>
+      <ol>
+        <li>בוחרים שני אטומים <b>שונים</b> באקראי.</li>
+        <li>מחשבים את שינוי האנרגיה <span class="ltr">ΔE</span> אם יחליפו מקום.</li>
+        <li>אם <span class="ltr">ΔE ≤ 0</span> – מחליפים. אחרת מחליפים בהסתברות <span class="ltr">e<sup>−ΔE/k<sub>B</sub>T</sup></span> ("הטלת מטבע").</li>
+        <li>חוזרים N פעמים = <b>צעד זמן אחד (MCS)</b>.</li>
+      </ol>
+      <div class="callout"><b>למה החלפה ולא "היפוך"?</b> במגנט ספין יכול להתהפך. בסגסוגת אטום נחושת לא הופך לאבץ – הם רק מחליפים מקומות. לכן ההרכב נשמר (דינמיקת Kawasaki).</div>
+      <p>לחצו <b>"צעד ⏭"</b> בסימולציה כמה פעמים בטמפרטורה נמוכה, ואחר כך <b>"▶ הפעל"</b>.</p>
+    </div>
+    <div class="labslot"></div>
+  </div>
+  <details class="deep"><summary>להעמקה: למה דווקא e<sup>−ΔE/kT</sup>? (detailed balance)</summary><div>
+    <p>רוצים שכל סידור σ יופיע בתדירות בולצמן <span class="ltr">P(σ) ∝ e<sup>−E(σ)/kT</sup></span>. מספיק לדרוש שבשיווי משקל "התנועה" בין כל שני סידורים מאוזנת:
+    <span class="ltr">P(a)·W(a→b) = P(b)·W(b→a)</span>. כלל מטרופוליס <span class="ltr">W = min(1, e<sup>−ΔE/kT</sup>)</span> מקיים זאת בדיוק. כך ממוצע לאורך הסימולציה = ממוצע תרמודינמי, בלי לחשב את פונקציית החלוקה Z (סכום על 2<sup>N</sup> סידורים).</p>
+  </div></details>
+  ${modelBox(['מבנה מסודר שנוצר "לבד" מתוך האנרגיות', 'סדר (J>0) מול הפרדת פאזות (J<0) מאותו פרמטר'],
+     ['אינטראקציות רק בין זוגות (ללא רב-גופיות)', 'J לא תלוי בהרכב או בטמפרטורה', 'סריג קשיח – אטומים בגדלים שווים'])}`,
+  setup(root, lab) {
+    const upd = () => {
+      const a = +root.querySelector('.vAA').value, b = +root.querySelector('.vBB').value, c = +root.querySelector('.vAB').value;
+      root.querySelector('.oAA').textContent = a.toFixed(2); root.querySelector('.oBB').textContent = b.toFixed(2); root.querySelector('.oAB').textContent = c.toFixed(2);
+      const J = (a + b - 2 * c) / 4; root.querySelector('.oJ').textContent = J.toFixed(3); this.J = J;
+      const v = root.querySelector('.jverdict');
+      v.className = 'callout ' + (J > 0.01 ? 'good' : J < -0.01 ? 'warn' : '');
+      v.innerHTML = J > 0.01 ? '<b>J > 0 ⇒ סדר</b>אטומים שונים "אוהבים" זה את זה: בקירור ייווצר לוח שחמט (כמו פליז β).'
+        : J < -0.01 ? '<b>J < 0 ⇒ הפרדת פאזות</b>אטומים זהים מתקבצים: אזור עשיר ב-A ואזור עשיר ב-B (כמו שמן ומים).'
+        : '<b>J ≈ 0 ⇒ תמיסה אידאלית</b>אין העדפה: אקראי בכל טמפרטורה (פתרון מדויק, ללא מעבר).';
+    };
+    root.querySelectorAll('.vAA,.vBB,.vAB').forEach(s => s.oninput = upd); upd();
+    root.querySelector('.bapplyJ').onclick = () => {
+      // keep T fixed in units of |J| so the comparison is fair
+      const J = this.J, T = 0.6 * 2.269 * Math.max(Math.abs(J), 0.05);
+      lab.engine.send('set', { J1: J }); lab.p.J1 = J; lab.setT(T, true); lab.engine.send('randomize'); lab.resetSeries(); lab.run();
+    };
+  },
+  leave(lab) { lab.engine.send('set', { J1: 1 }); lab.p.J1 = 1; } },
+
+// ============================================================================ 2
+{ id: 'transition2d', group: 'מעבר הפאזה', title: 'מעבר הפאזה בדו-ממד',
+  preset: { lattice: 'square', L: 48, xA: 0.5, Tr: 1.6, init: 'random', color: 'species', tab: 'time', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 2 · מעבר הפאזה</div>
+  <h1>אנרגיה מול אנטרופיה</h1>
+  <p class="lead">האנרגיה "רוצה" סדר, האנטרופיה "רוצה" אי-סדר. הטמפרטורה היא המשקל של האנטרופיה באנרגיה החופשית
+  <span class="ltr">F = E − TS</span>. ב-T<sub>c</sub> הכף מתהפכת: זה מעבר הפאזה.</p>
+  <h2>ארבעה משטרים – לחצו על כרטיס</h2>
+  <div class="limits">
+    <div class="card" data-tr="0.05"><h4>אפס מוחלט</h4><div class="tt">T → 0</div><p>רק אנרגיה. <b>סדר מושלם</b>, ψ = 1. שני מצבי יסוד שקולים (איזה תת-סריג מקבל את A) – המערכת "בוחרת" אחד: <b>שבירת סימטריה ספונטנית</b>.</p></div>
+    <div class="card" data-tr="0.6"><h4>קר</h4><div class="tt">T ≪ Tc</div><p><b>פגמים בודדים</b> מהבהבים בתוך הסדר. מספרם ∝ e<sup>−ΔE/kT</sup>, ולכן ψ ≈ 1 פחות תיקון זעיר.</p></div>
+    <div class="card" data-tr="1.0"><h4>ליד המעבר</h4><div class="tt">T ≈ Tc</div><p><b>תנודות ענק</b>: איים מסודרים בכל הגדלים, נוצרים ונעלמים. אין "גודל אופייני" – התמונה פרקטלית.</p></div>
+    <div class="card" data-tr="3.0"><h4>חם מאוד</h4><div class="tt">T → ∞</div><p>רק אנטרופיה: <b>תמיסה אקראית</b>, ψ = 0, α₁ → 0. אנטרופיית ערבוב k<sub>B</sub>ln2 לאתר.</p></div>
+  </div>
+  <div class="labslot"></div>
+  <div class="callout"><b>נסו:</b> בחרו "🌡 סריקת טמפרטורה" ולחצו "סרוק בקירור". הסימולציה תמדוד ψ(T) ו-C(T) נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (אדום) ולתאוריית השדה הממוצע (מקווקו).</div>
+  <h2>מעל T<sub>c</sub>: אין סדר – ויש סדר</h2>
+  <p>ממש מעל המעבר ψ = 0 (אין סדר <b>ארוך</b>-טווח), אבל α₁ שלילי: כל אטום עדיין מעדיף שכן מהסוג השני. זה <b>סדר קצר-טווח</b>,
+  והוא נמדד בניסוי (פיזור קרני X מפוזר, Cowley 1950 ב-Cu₃Au). שימו לב בגרף "בזמן אמת" ש-α₁ נשאר שלילי גם כש-ψ ≈ 0.</p>
+  <details class="deep"><summary>להעמקה: איך מוגדרים ψ ו-α₁</summary><div>
+    <div class="eq">ψ² = Σ<sub>k</sub> (c<sub>k</sub> − x)² / Σ<sub>k</sub> (c<sub>k</sub><sup>perfect</sup> − x)²</div>
+    <p>c<sub>k</sub> = ריכוז A בתת-סריג k, x = הריכוז הכולל. ψ = 0 כשכל תתי-הסריג זהים, ψ = 1 בסדר מושלם.</p>
+    <div class="eq">α₁ = 1 − P(B | שכן של A) / x<sub>B</sub></div>
+    <p>פרמטר Warren–Cowley לקליפה הראשונה. 0 = אקראי, שלילי = העדפה לשכן שונה.</p>
+  </div></details>
+  ${modelBox(['שבירת סימטריה, פגמים תרמיים, סדר קצר-טווח', 'T<sub>c</sub> מדויקת בסריג ריבועי (אונסאגר)'],
+     ['סגסוגות אמיתיות הן תלת-ממדיות (פרק 3)', 'אנרגיית פגם אמיתית כוללת הרפיית סריג'])}`,
+  setup(root, lab) {
+    root.querySelectorAll('.limits .card').forEach(c => c.onclick = () => {
+      const tr = +c.dataset.tr; lab.setT(tr * lab.tc(), true);
+      if (tr < 0.1) lab.engine.send('order');
+      lab.clickSeg('tab', 'time'); lab.run();
+      lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  } },
+
+// ============================================================================ 3
+{ id: 'threed', group: 'מעבר הפאזה', title: 'תלת-ממד: פליז β ו-Cu₃Au',
+  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 3 · תלת-ממד</div>
+  <h1>שני מבנים אמיתיים</h1>
+  <p class="lead">פליז β (CuZn) יושב על סריג <b>bcc</b> ומסתדר למבנה <b>B2</b>: נחושת בפינות, אבץ במרכז הקובייה.
+  Cu₃Au יושב על סריג <b>fcc</b> ומסתדר ל-<b>L1₂</b>: זהב בפינות, נחושת במרכזי הפאות. גררו את הסריג כדי לסובב אותו.</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+    ${showme('פליז β (bcc, x=½)', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', autorun: true })}
+    ${showme('Cu₃Au (fcc, x=¼)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.8, init: 'random', autorun: true })}
+    ${showme('CuAu (fcc, x=½)', { lattice: 'fcc', L: 8, xA: 0.5, Tr: 0.8, init: 'random', autorun: true })}
+  </div>
+  <div class="labslot"></div>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">B2 (CuZn) <span class="pill smooth">רציף</span></h3>
+      <p>2 תתי-סריג, 2 וריאנטים שקולים (Cu "בפינה" או "במרכז"). כל שכן קרוב נמצא על תת-הסריג השני ⇒ אין תסכול.</p>
+      <p class="cap">T<sub>c</sub> במודל: 6.354 J (המחקר שלנו: 6.3544, חיתוך בינדר). ניסוי: ‎~741 K.</p></div>
+    <div class="card"><h3 style="margin-top:0">L1₂ (Cu₃Au) <span class="pill sharp">חד</span></h3>
+      <p>4 תתי-סריג, 4 וריאנטים. ב-fcc שלושה שכנים יוצרים משולש – אי אפשר שכולם יהיו "שונים" ⇒ <b>תסכול</b>.</p>
+      <p class="cap">T<sub>c</sub> במודל: ‎≈1.81 J (ספרות; המחקר שלנו מראה קפיצה סביב 1.82–1.86). ניסוי: ‎~663 K.</p></div>
+  </div>
+  <div class="callout"><b>טיפ:</b> עברו לצביעת "תחומים" ו"רק המיעוט". כל צבע = וריאנט אחר של הסדר. אחרי קירור מהיר רואים כמה תחומים שנפגשים ב<b>גבולות אנטי-פאזה</b> – בדיוק מה שרואים במיקרוסקופ אלקטרונים ב-Cu₃Au.</div>
+  ${modelBox(['מבנה B2 ו-L1₂ נכון מתוך J בלבד', 'תסכול ב-fcc ותחומים אנטי-פאזה'],
+     ['CuAu האמיתי מתעוות לטטרגונלי – הסריג כאן קשיח', 'אנרגיית גבולות אנטי-פאזה תלויה בשכנים שניים (J₂)', 'T בקלווין רק בכיול: נקודה ניסויית אחת למבנה'])}`,
+  setup() {} },
+
+// ============================================================================ 4
+{ id: 'order', group: 'מעבר הפאזה', title: 'חד או חלק?', star: true,
+  preset: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'domain', tab: 'hist', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 4 · הלב של הכלי</div>
+  <h1>מעבר מסדר ראשון מול מעבר רציף</h1>
+  <p class="lead">אותו מודל, אותה דינמיקה – ושני סוגי מעבר שונים. הנה שלוש "עדויות" שמבחינות ביניהם, מנתוני ה-GPU (סריגים גדולים, 256 רפליקות).</p>
+  <table class="t">
+    <tr><th></th><th>מסדר ראשון – "חד" <span class="pill sharp">Cu₃Au</span></th><th>רציף – "חלק" <span class="pill smooth">CuZn</span></th></tr>
+    <tr><td>פרמטר סדר ψ(T)</td><td><b>קופץ</b> מ-‎~0.7 לאפס</td><td>יורד <b>ברציפות</b> לאפס</td></tr>
+    <tr><td>אנרגיה E(T)</td><td><b>קופצת</b> ⇒ חום כמוס L = T<sub>c</sub>ΔS</td><td>רציפה (רק השיפוע מתבדר)</td></tr>
+    <tr><td>חימום מול קירור</td><td><b>היסטרזיס</b>: קירור-על וחימום-על</td><td>אותה עקומה</td></tr>
+    <tr><td>היסטוגרמת אנרגיה ב-T<sub>c</sub></td><td><b>שתי פסגות</b> (דו-קיום)</td><td>פסגה אחת רחבה</td></tr>
+    <tr><td>אורך קורלציה ξ</td><td>סופי</td><td>מתבדר: ξ ∝ |T−T<sub>c</sub>|<sup>−ν</sup></td></tr>
+    <tr><td>איך המעבר קורה</td><td>ניקלואציה: גרעין של הפאזה החדשה צומח</td><td>כל המערכת משתנה יחד; תנודות בכל הגדלים</td></tr>
+  </table>
+  <h2>עדות 1: פרמטר הסדר <span class="pill data">GPU</span></h2>
+  <div class="charts"><div class="chartbox tall"><canvas class="g1a"></canvas></div><div class="chartbox tall"><canvas class="g1b"></canvas></div></div>
+  <p class="cap">ציר x מנורמל: T/T<sub>c</sub>. ב-bcc העקומה יורדת בהדרגה, וכשהסריג גדל היא מתחדדת לעבר צורת ‎(1−T/T<sub>c</sub>)<sup>β</sup>. ב-fcc יש צניחה חדה בחלון צר.</p>
+  <h2>עדות 2: היסטרזיס <span class="pill data">GPU</span></h2>
+  <div class="charts"><div class="chartbox tall"><canvas class="g2a"></canvas></div><div class="chartbox tall"><canvas class="g2b"></canvas></div></div>
+  <p class="cap">חימום מתחיל מסדר מושלם, קירור מתחיל מאי-סדר. במעבר חד המערכת "נתקעת" בפאזה הישנה מעבר ל-T<sub>c</sub> (מצב מטא-יציב), ולכן שתי העקומות נפרדות. ב-bcc אין לולאה.</p>
+  <div class="callout warn"><b>חשיבה ביקורתית: למה בקירור ψ נשאר ‎~0.64 ב-fcc גם בטמפרטורה נמוכה?</b>
+  בקירור נוצרים כמה תחומים (4 וריאנטים) ונפגשים בגבולות אנטי-פאזה. במודל עם שכנים ראשונים בלבד לסוג מסוים של גבולות כמעט אין עלות אנרגטית, ולכן הם לא נעלמים.
+  האנרגיה כמעט זהה לסדר מושלם, אבל ψ הממוצע על כל הסריג נמוך. מסקנה: בקירור <b>האנרגיה</b> היא המדד האמין להיסטרזיס, לא ψ.</div>
+  <h2>עדות 3: היסטוגרמת האנרגיה <span class="pill data">GPU</span></h2>
+  <div class="charts"><div class="chartbox tall"><canvas class="g3a"></canvas></div><div class="chartbox tall"><canvas class="g3b"></canvas></div></div>
+  <p class="cap">ההתפלגות P(e) בטמפרטורה שבה החום הסגולי מקסימלי. שתי פסגות = שתי פאזות מתקיימות יחד (חלק מהרפליקות מסודרות וחלק לא); המרחק ביניהן ≈ החום הכמוס. ה"מישור" שבין הפסגות ב-L=12 הוא סידורים שבהם שתי הפאזות חיות זו לצד זו עם ממשק ביניהן.</p>
+  <div class="callout"><b>מבחן "החד האמיתי":</b> בסריג סופי גם מעבר רציף יכול להציג שתי פסגות. ההבחנה: כשמגדילים את הסריג, במעבר חד המרחק בין הפסגות <b>נשאר</b>, ובמעבר רציף הוא <b>מתכווץ לאפס</b>. לכן אנחנו משווים כמה גדלים.</div>
+  <h2>נסו בעצמכם <span class="pill livep">חי</span></h2>
+  <p>הסימולציה מוכנה ב-Cu₃Au קצת מעל T<sub>c</sub>, מתחילה מסדר מושלם ומציגה היסטוגרמה. נסו: חמם לאט / קרר לאט ושימו לב לטמפרטורה שבה הסדר נעלם בכל כיוון.</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+    ${showme('Cu₃Au בחימום (מסדר)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', reload: true, tab: 'time', autorun: true })}
+    ${showme('פליז β ליד Tc', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', reload: true, tab: 'hist', autorun: true })}
+  </div>
+  <div class="labslot"></div>
+  <details class="deep"><summary>להעמקה: הסיווג התרמודינמי (אהרנפסט)</summary><div>
+    <p>במעבר מסדר ראשון <b>הנגזרות הראשונות</b> של האנרגיה החופשית (E, S, ψ) קופצות. במעבר רציף הן רציפות, אבל <b>הנגזרות השניות</b> (חום סגולי C = ∂E/∂T, סוספטיביליות χ) מתבדרות.
+    למה מבנה מסוים בוחר סוג מסוים – בפרק 6 (לנדאו).</p></div></details>
+  ${modelBox(['סוג המעבר: B2 רציף, L1₂ חד – בהתאם לניסוי', 'היסטרזיס, מצבים מטא-יציבים, דו-קיום פאזות'],
+     ['גודל החום הכמוס בניסוי מושפע גם מוויברציות ומאמצים', 'קינטיקת ניקלואציה אמיתית תלויה בחללים ובמאמצים אלסטיים'])}`,
+  setup(root) {
+    const D = R(), [c0, c1, c2, c3, cm] = PAL();
+    const TcB = 6.3544, TcF = 1.81;
+    // evidence 1
+    if (D.bcc) {
+      const cols = [cm, c1, c0];
+      chartIn(root, '.g1a', { x: 'T / Tc', y: 'ψ', yr: [0, 1], title: 'bcc · פליז β (B2) – רציף' },
+        Object.values(D.bcc).map((s, i) => ({ name: `L=${s.L} (${s.N} אטומים)`, x: s.T.map(t => t / TcB), y: s.psi, err: s.psi_err, color: cols[i], points: true })),
+        { vlines: [{ x: 1, label: 'Tc' }], legend: 'bl' });
+    } else noData(root, '.g1a');
+    if (D.fcc_heat) {
+      const cols = [cm, c2];
+      chartIn(root, '.g1b', { x: 'T / Tc', y: 'ψ', yr: [0, 1], title: 'fcc · Cu₃Au (L1₂) – חד' },
+        Object.values(D.fcc_heat).map((s, i) => ({ name: `L=${s.L} (${s.N} אטומים)`, x: s.T.map(t => t / TcF), y: s.psi, err: s.psi_err, color: cols[i], points: true })),
+        { vlines: [{ x: 1, label: 'Tc' }], legend: 'bl' });
+    } else noData(root, '.g1b');
+    // evidence 2: hysteresis in energy
+    const hyst = (heat, cool, Tc) => {
+      const out = [];
+      const Lh = Object.keys(heat || {}), Lc = Object.keys(cool || {});
+      const L = Lc.length ? Lc[Lc.length - 1] : Lh[Lh.length - 1];
+      if (heat && heat[L]) out.push({ name: `חימום ↑ (L=${L})`, x: heat[L].T.map(t => t / Tc), y: heat[L].e, color: c2, points: true });
+      if (cool && cool[L]) out.push({ name: `קירור ↓ (L=${L})`, x: cool[L].T.map(t => t / Tc), y: cool[L].e, color: c0, points: true });
+      return out;
+    };
+    if (D.fcc_heat && D.fcc_cool) chartIn(root, '.g2b', { x: 'T / Tc', y: 'e / J', title: 'fcc · Cu₃Au: לולאת היסטרזיס' }, hyst(D.fcc_heat, D.fcc_cool, TcF), { vlines: [{ x: 1, label: 'Tc' }], legend: 'tl' });
+    else noData(root, '.g2b');
+    if (D.bcc) {
+      const s = D.bcc[Object.keys(D.bcc).pop()];
+      chartIn(root, '.g2a', { x: 'T / Tc', y: 'e / J', title: 'bcc · פליז β: אין לולאה' },
+        [{ name: `L=${s.L}`, x: s.T.map(t => t / TcB), y: s.e, err: s.e_err, color: c0, points: true }], { vlines: [{ x: 1, label: 'Tc' }], legend: 'br' });
+    } else noData(root, '.g2a');
+    // evidence 3: histograms at max C
+    const histSer = (block, cols) => Object.values(block).map((s, i) => {
+      const k = argmax(s.C), ed = s.hist_edges, x = ed.slice(0, -1).map((v, j) => (v + ed[j + 1]) / 2);
+      return { name: `L=${s.L}, T=${s.T[k].toFixed(3)}`, x, y: s.hist[k], color: cols[i], width: 2.2 };
+    });
+    if (D.bcc) chartIn(root, '.g3a', { x: 'e / J', y: 'P(e)', title: 'bcc: פסגה אחת' }, histSer(D.bcc, [cm, c1, c0])); else noData(root, '.g3a');
+    if (D.fcc_heat) chartIn(root, '.g3b', { x: 'e / J', y: 'P(e)', title: 'fcc: שתי פסגות (דו-קיום)' }, histSer(D.fcc_heat, [cm, c2])); else noData(root, '.g3b');
+  } },
+
+// ============================================================================ 5
+{ id: 'fluct', group: 'מעבר הפאזה', title: 'תנודות והנקודה הקריטית',
+  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 1.01, init: 'random', color: 'domain', tab: 'time', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 5 · תנודות</div>
+  <h1>מה קורה ממש ב-T<sub>c</sub>?</h1>
+  <p class="lead">בדרך כלל תנודות זניחות במערכת גדולה (∝ 1/√N). ליד מעבר רציף אין "עלות" לשנות את הסדר, ולכן נוצרים איים מסודרים <b>בכל הגדלים</b> – עד גודל הסריג כולו.
+  הסימולציה למטה רצה על סריג 96×96 ממש ב-T<sub>c</sub>, בצביעת תחומים.</p>
+  <div class="labslot"></div>
+  <h2>חום סגולי = תנודות האנרגיה</h2>
+  <div class="eq">C = (⟨E²⟩ − ⟨E⟩²) / (k<sub>B</sub>T²)          χ = N(⟨ψ²⟩ − ⟨ψ⟩²) / (k<sub>B</sub>T)</div>
+  <p>זה <b>משפט תנודה–דיסיפציה</b>: גודל התגובה (כמה חום צריך כדי לחמם) שווה לגודל התנודות הספונטניות. וזה גם בדיוק <b>איך הסימולציה מחשבת</b> את C ו-χ – מהשונות של הדגימות.</p>
+  <div class="charts"><div class="chartbox tall"><canvas class="f1"></canvas></div><div class="chartbox tall"><canvas class="f2"></canvas></div></div>
+  <p class="cap">נתוני GPU, bcc (פליז β), שלושה גדלי סריג. השיא גדל עם L: בגבול אינסופי C ו-χ <b>מתבדרים</b>. זה סימן ההיכר של מעבר רציף.</p>
+  <h2>מציאת T<sub>c</sub> בלי לרמות: קומולנט בינדר</h2>
+  <div class="charts"><div class="chartbox tall"><canvas class="f3"></canvas></div>
+    <div class="card"><div class="eq">U = 1 − ⟨ψ⁴⟩ / (3⟨ψ²⟩²)</div>
+    <p>מתחת ל-T<sub>c</sub> ‏U → 2/3, מעל T<sub>c</sub> ‏U → 0. בדיוק ב-T<sub>c</sub> הערך לא תלוי בגודל הסריג, ולכן <b>העקומות של גדלים שונים נחתכות</b> ב-T<sub>c</sub>.</p>
+    <table class="t"><tr><th>זוג גדלים</th><th>חיתוך</th><th>ספרות</th></tr><tbody class="btab"></tbody></table></div></div>
+  <h2>מעריכים קריטיים ואוניברסליות</h2>
+  <div class="eq">ψ ∝ (T<sub>c</sub>−T)<sup>β</sup>     C ∝ |t|<sup>−α</sup>     χ ∝ |t|<sup>−γ</sup>     ξ ∝ |t|<sup>−ν</sup></div>
+  <table class="t"><tr><th>מחלקה</th><th>β</th><th>γ</th><th>ν</th><th>α</th><th>דוגמאות</th></tr>
+    <tr><td>איזינג 2D (מדויק)</td><td class="num">1/8</td><td class="num">7/4</td><td class="num">1</td><td class="num">0 (log)</td><td>שכבות ספוחות</td></tr>
+    <tr><td>איזינג 3D</td><td class="num">0.326</td><td class="num">1.237</td><td class="num">0.630</td><td class="num">0.110</td><td><b>פליז β</b>, נוזל–גז, תערובות</td></tr>
+    <tr><td>Potts-3 2D (מדויק)</td><td class="num">1/9</td><td class="num">13/9</td><td class="num">5/6</td><td class="num">1/3</td><td>משולשי ⅓, Kr על גרפיט</td></tr>
+    <tr><td>שדה ממוצע</td><td class="num">1/2</td><td class="num">1</td><td class="num">1/2</td><td class="num">0 (jump)</td><td>Bragg–Williams</td></tr></table>
+  <div class="callout good"><b>אוניברסליות:</b> המעריכים תלויים רק בממד ובסימטריה. לכן פליז β ונקודה קריטית של נוזל–גז (CO₂, Xe) חולקים את אותו β ≈ 0.33 – ניבוי של מודל צעצוע שמתאים לניסוי.</div>
+  <details class="deep"><summary>להעמקה: האטה קריטית</summary><div><p>ככל שאורך הקורלציה ξ גדל, נדרש יותר זמן כדי "לסדר מחדש" אזורים גדולים: זמן הרלקסציה גדל כמו ξ<sup>z</sup>. זו הסיבה שבסריג 96 ליד T<sub>c</sub> הריצה הראשונה שלנו לא הגיעה לשיווי משקל (פרק 10).</p></div></details>
+  ${modelBox(['התבדרות C ו-χ, מעריכים קריטיים, אוניברסליות', 'פרקטליות של איים ליד T<sub>c</sub>'],
+     ['בניסוי ההתבדרות "מעוגלת" על ידי אי-הומוגניות ואי-סדר', 'מעריכים מדויקים דורשים סריגים גדולים מאוד וניתוח סקיילינג'])}`,
+  setup(root) {
+    const D = R(), [c0, c1, c2, c3, cm] = PAL(), cols = [cm, c1, c0];
+    if (!D.bcc) { ['.f1', '.f2', '.f3'].forEach(s => noData(root, s)); return; }
+    const runs = Object.values(D.bcc), vl = { vlines: [{ x: 6.3544, label: 'Tc' }] };
+    chartIn(root, '.f1', { x: 'T / J', y: 'C / k_B', title: 'חום סגולי' }, runs.map((s, i) => ({ name: `L=${s.L}`, x: s.T, y: s.C, color: cols[i], points: true })), vl);
+    chartIn(root, '.f2', { x: 'T / J', y: 'χ', title: 'סוספטיביליות של הסדר' }, runs.map((s, i) => ({ name: `L=${s.L}`, x: s.T, y: s.chi, color: cols[i], points: true })), vl);
+    chartIn(root, '.f3', { x: 'T / J', y: 'U', title: 'קומולנט בינדר – נקודת החיתוך = Tc' }, runs.map((s, i) => ({ name: `L=${s.L}`, x: s.T, y: s.U, color: cols[i], points: true })), { ...vl, legend: 'bl' });
+    const cross = (a, b) => { const d = a.U.map((u, k) => u - b.U[k]); for (let k = 0; k < d.length - 1; k++) if (d[k] * d[k + 1] < 0) return a.T[k] + (a.T[k + 1] - a.T[k]) * d[k] / (d[k] - d[k + 1]); return NaN; };
+    root.querySelector('.btab').innerHTML = runs.slice(0, -1).map((a, i) => { const b = runs[i + 1], x = cross(a, b);
+      return `<tr><td>L=${a.L} × L=${b.L}</td><td class="num">${x.toFixed(4)}</td><td class="num">6.3544</td></tr>`; }).join('');
+  } },
+
+// ============================================================================ 6
+{ id: 'landau', group: 'למה?', title: 'תורת לנדאו',
+  preset: null,
+  html: () => `
+  <div class="kicker">פרק 6 · למה?</div>
+  <h1>סימטריה קובעת את סוג המעבר</h1>
+  <p class="lead">לנדאו (1937): ליד המעבר אפשר לכתוב את האנרגיה החופשית כטור חזקות בפרמטר הסדר η. <b>אילו איברים מותרים</b> בטור – זה עניין של סימטריה בלבד.</p>
+  <div class="eq">F(η) = a(T − T<sub>0</sub>) η² − b η³ + c η⁴</div>
+  <div class="grid2">
+    <div class="card">
+      <div class="ctl" style="border:0;padding:0">
+        <div class="sl"><span>טמפרטורה</span><input type="range" class="lT" min="0.6" max="1.8" step="0.005" value="1.3"><output class="olT"></output></div>
+        <div class="sl"><span>איבר מעוקב b</span><input type="range" class="lb" min="0" max="1.5" step="0.01" value="0"><output class="olb"></output></div>
+      </div>
+      <div class="row" style="display:flex;gap:8px;margin:8px 0"><button class="btn small lB2">B2 (b = 0)</button><button class="btn small lL12">L1₂ (b > 0)</button><button class="btn small lplay">▶ הנפש קירור</button></div>
+      <div class="chartbox tall"><canvas class="lF"></canvas></div>
+      <p class="cap">הנקודה = המינימום (המצב שהמערכת בוחרת). </p>
+    </div>
+    <div class="card">
+      <div class="chartbox tall"><canvas class="lEta"></canvas></div>
+      <div class="callout lverdict"></div>
+    </div>
+  </div>
+  <h2>למה ב-B2 אין איבר מעוקב וב-L1₂ יש?</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">B2: η → −η</h3><p>להחליף את שני תתי-הסריג (Cu בפינות ↔ Cu במרכז) נותן מצב שקול בדיוק. לכן F(η) = F(−η), וכל חזקה אי-זוגית אסורה: <b>b = 0 ⇒ רציף</b>.</p></div>
+    <div class="card"><h3 style="margin-top:0">L1₂: ארבעה וריאנטים</h3><p>פרמטר הסדר הוא בעל שלושה רכיבים (η₁,η₂,η₃). הסימטריה של fcc <b>מתירה</b> את הצירוף η₁η₂η₃ – איבר מעוקב. ואיבר מעוקב תמיד גורם ל<b>קפיצה</b>: מעבר מסדר ראשון.</p></div>
+  </div>
+  <div class="callout warn"><b>אבל זהירות:</b> לנדאו הוא תאוריית שדה ממוצע – הוא מתעלם מתנודות. בדו-ממד התנודות יכולות לנצח את האיבר המעוקב: בסריג המשולשי בכיסוי ⅓ יש איבר מעוקב, ובכל זאת המעבר רציף (פרק 8).</div>
+  ${modelBox(['איזינג נותן את הסימטריה הנכונה ⇒ סוג מעבר נכון בתלת-ממד'], ['לנדאו עצמו לא נותן מספרים (a, b, c) – רק צורה', 'מתעלם מתנודות: נכשל ליד T<sub>c</sub> ובדו-ממד'])}`,
+  setup(root) {
+    const lT = root.querySelector('.lT'), lb = root.querySelector('.lb');
+    const cF = new Chart(root.querySelector('.lF'), { x: 'η  (פרמטר סדר)', y: 'F(η)', yr: [-0.08, 0.14] });
+    const cE = new Chart(root.querySelector('.lEta'), { x: 'T / T₀', y: 'η במינימום', yr: [0, 1.2], title: 'פרמטר הסדר כפונקציה של הטמפרטורה' });
+    const draw = () => {
+      const T = +lT.value, b = +lb.value; root.querySelector('.olT').textContent = T.toFixed(3); root.querySelector('.olb').textContent = b.toFixed(2);
+      const xs = [...Array(241).keys()].map(k => -0.6 + k / 240 * 1.9);
+      const m = Theory.landauMin(T, b);
+      const Ts = [...Array(301).keys()].map(k => 0.6 + k / 300 * 1.2), mins = Ts.map(t => Theory.landauMin(t, b).eta);
+      const [c0, , c2] = PAL();
+      cF.set([{ x: xs, y: xs.map(e => Theory.landau(e, T, b)), color: c0, width: 2.5 },
+        { x: [m.eta], y: [m.F], color: c2, points: true, line: false, r: 7 }]);
+      const T1 = 1 + b * b / 4;
+      cE.set([{ x: Ts, y: mins, color: c0, width: 2.5 }, { x: [T], y: [m.eta], color: c2, points: true, line: false, r: 6 }],
+        { vlines: [{ x: b > 0 ? T1 : 1, label: b > 0 ? 'T₁ (קפיצה)' : 'T₀' }] });
+      root.querySelector('.lverdict').innerHTML = b < 0.005
+        ? '<b>b = 0 ⇒ מעבר רציף</b>המינימום זז ברציפות מ-0 כשמקררים מתחת ל-T₀. η ∝ (T₀−T)<sup>1/2</sup> (β = ½ של שדה ממוצע).'
+        : `<b>b > 0 ⇒ מעבר מסדר ראשון</b>מופיע מינימום שני, והוא הופך לעמוק יותר ב-T₁ = T₀ + b²/(4ac) = ${T1.toFixed(3)}. η <b>קופץ</b> מ-0 ל-${(b / 2).toFixed(2)}. בין שני המינימומים יש מחסום ⇒ היסטרזיס.`;
+    };
+    lT.oninput = lb.oninput = draw;
+    root.querySelector('.lB2').onclick = () => { lb.value = 0; draw(); };
+    root.querySelector('.lL12').onclick = () => { lb.value = 1.2; draw(); };
+    root.querySelector('.lplay').onclick = () => {
+      let T = 1.75; clearInterval(this._a);
+      this._a = setInterval(() => { T -= 0.004; lT.value = T; draw(); if (T < 0.7) clearInterval(this._a); }, 25);
+    };
+    draw();
+  },
+  leave() { clearInterval(this._a); } },
+
+// ============================================================================ 7
+{ id: 'meanfield', group: 'למה?', title: 'איפה השדה הממוצע נכשל',
+  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'random', color: 'species', tab: 'scan', autorun: false },
+  html: () => `
+  <div class="kicker">פרק 7 · תאוריה מול סימולציה</div>
+  <h1>Bragg–Williams: אותו מודל, בלי תנודות</h1>
+  <p class="lead">תאוריית Bragg–Williams (1934) פותרת את <b>אותו</b> מודל איזינג בהנחה אחת: כל אטום "רואה" רק את <b>הממוצע</b> של שכניו. בלי תנודות ובלי סדר קצר-טווח. כמה זה עולה?</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap" >
+    <div class="seg mfsel"><button data-v="bcc" class="on">bcc (פליז β)</button><button data-v="fcc">fcc (Cu₃Au)</button><button data-v="square">ריבועי 2D</button></div>
+  </div>
+  <div class="charts" style="margin-top:10px"><div class="chartbox tall"><canvas class="m1"></canvas></div><div class="card mftext"></div></div>
+  <table class="t"><tr><th>מערכת</th><th>T<sub>c</sub> שדה ממוצע</th><th>T<sub>c</sub> מונטה קרלו / מדויק</th><th>הגזמה</th><th>סוג (שדה ממוצע)</th><th>סוג (אמיתי)</th></tr>
+    <tr><td>ריבועי 2D</td><td class="num">4.00</td><td class="num">2.269</td><td class="num">+76%</td><td>רציף</td><td>רציף <span class="ok">✓</span></td></tr>
+    <tr><td>bcc (CuZn)</td><td class="num">8.00</td><td class="num">6.354</td><td class="num">+26%</td><td>רציף</td><td>רציף <span class="ok">✓</span></td></tr>
+    <tr><td>fcc ¼ (Cu₃Au)</td><td class="num">3.28</td><td class="num">1.81</td><td class="num">+81%</td><td>חד</td><td>חד <span class="ok">✓</span></td></tr>
+    <tr><td>משולשי ⅓ (2D)</td><td class="num">2.73</td><td class="num">‎≈1.37</td><td class="num">+99%</td><td>חד</td><td><b>רציף</b> <span class="no">✗</span></td></tr></table>
+  <h2>למה הטעות גדלה דווקא במקומות המעניינים?</h2>
+  <ul>
+    <li><b>סדר קצר-טווח "גונב" אנרגיה:</b> מעל T<sub>c</sub> כבר יש העדפה מקומית לשכן שונה (α₁ &lt; 0). התאוריה לא רואה אותה, ולכן חושבת שאי-הסדר "יקר" יותר ממה שהוא – ומנבאת מעבר בטמפרטורה גבוהה מדי.</li>
+    <li><b>תסכול (fcc):</b> במשולש של שכנים אי אפשר שכל הזוגות יהיו שונים. הקורלציות המקומיות מסובכות במיוחד, והממוצע מפספס אותן לגמרי.</li>
+    <li><b>ממד נמוך (2D):</b> לכל אטום פחות שכנים ⇒ הממוצע פחות מייצג ⇒ התנודות חזקות יותר.</li>
+  </ul>
+  <div class="callout"><b>המלצה מעשית:</b> שדה ממוצע טוב לאינטואיציה ולסוג המעבר בתלת-ממד – לא למספרים. כיול J מתוך T<sub>c</sub> ניסיוני בעזרת Bragg–Williams נותן J שגוי ב-26%–80%. למספרים: מונטה קרלו, או שיטת CVM (Kikuchi) שמתחשבת בקורלציות בתוך אשכולות.</div>
+  <p>נסו בסימולציה: "🌡 סריקת טמפרטורה" → "סרוק בקירור". הקו המקווקו הוא Bragg–Williams לאותה מערכת.</p>
+  <div class="labslot"></div>
+  ${modelBox(['איזינג + מונטה קרלו כולל את כל התנודות של המודל', 'ההשוואה מבודדת את תפקיד התנודות בלבד (אותו מודל!)'],
+     ['גם מונטה קרלו "מושלם" לא יתאים לניסוי בלי כיול J ותוספות פיזיקליות'])}`,
+  setup(root, lab) {
+    const D = R(), [c0, c1, c2, c3, cm] = PAL(); const c = new Chart(root.querySelector('.m1'), { x: 'T / J', y: 'ψ', yr: [0, 1.02] });
+    const SYS = {
+      bcc: { n: 2, z: 8, x: 0.5, Tc: 6.3544, Tbw: 8, data: D.bcc, lab: { lattice: 'bcc', L: 10, xA: 0.5 },
+        txt: 'פליז β: אין תסכול ⇒ הטעות "רק" 26% ב-T<sub>c</sub>. הצורה הכללית (ירידה רציפה) נכונה, אבל ליד T<sub>c</sub> הסימולציה יורדת חד יותר (β ≈ 0.33 ולא ½).' },
+      fcc: { n: 4, z: 12, x: 0.25, Tc: 1.81, Tbw: 3.28, data: D.fcc_heat, lab: { lattice: 'fcc', L: 8, xA: 0.25 },
+        txt: 'Cu₃Au: שתי התאוריות מסכימות שהמעבר <b>חד</b> – אבל השדה הממוצע מגזים ב-81% ב-T<sub>c</sub>. התסכול בסריג fcc מוריד את T<sub>c</sub> כמעט בחצי.' },
+      square: { n: 2, z: 4, x: 0.5, Tc: 2.269, Tbw: 4, data: D.square, lab: { lattice: 'square', L: 48, xA: 0.5 }, exact: true,
+        txt: 'דו-ממד: כאן יש פתרון מדויק (אונסאגר, אדום). השדה הממוצע מגזים ב-76% – ככל שהממד נמוך, התנודות חשובות יותר.' },
+    };
+    const show = k => {
+      const s = SYS[k], Ts = [...Array(200).keys()].map(i => 0.3 * s.Tc + i / 199 * (1.15 * s.Tbw - 0.3 * s.Tc));
+      const ser = [{ name: 'Bragg–Williams (שדה ממוצע)', x: Ts, y: Theory.bwCurve(Ts, s.n, s.z, s.x).map(b => b.psi), color: cm, dash: [6, 4], width: 2.2 }];
+      if (s.exact) ser.push({ name: 'מדויק (אונסאגר/יאנג)', x: Ts, y: Ts.map(Theory.yang), color: c2, width: 1.8 });
+      if (s.data) { const r = s.data[Object.keys(s.data).pop()]; ser.push({ name: `מונטה קרלו GPU (L=${r.L})`, x: r.T, y: r.psi, color: c0, points: true, line: false }); }
+      c.set(ser, { vlines: [{ x: s.Tc, label: 'Tc (MC)' }, { x: s.Tbw, label: 'Tc (BW)' }], legend: 'bl' });
+      root.querySelector('.mftext').innerHTML = `<p>${s.txt}</p><p class="cap">נקודות: נתוני GPU בטווח הצר שנמדד סביב T<sub>c</sub>. קו מקווקו: פתרון נומרי של Bragg–Williams (מזעור F = E − TS על פני ריכוזי תתי-הסריג).</p>`;
+      lab.load({ ...s.lab, Tr: 1.0, autorun: false }); lab.clickSeg('tab', 'scan');
+    };
+    root.querySelector('.mfsel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      root.querySelectorAll('.mfsel button').forEach(x => x.classList.toggle('on', x === b)); show(b.dataset.v); });
+    show('bcc');
+  } },
+
+// ============================================================================ 8
+{ id: 'dimension', group: 'למה?', title: 'הממד משנה הכול',
+  preset: { lattice: 'triangular', L: 36, xA: 1 / 3, Tr: 0.8, init: 'random', color: 'domain', tab: 'time', autorun: true },
+  html: () => `
+  <div class="kicker">פרק 8 · דו-ממד מול תלת-ממד</div>
+  <h1>כשהתנודות מנצחות את לנדאו</h1>
+  <p class="lead">סריג משולשי בכיסוי ⅓ (למשל אטומי קריפטון על משטח גרפיט): המבנה המסודר <span class="ltr">√3×√3</span> יש לו <b>3 וריאנטים</b> – בדיוק כמו בסימטריה של L1₂, יש איבר מעוקב בלנדאו. שדה ממוצע מנבא מעבר <b>חד</b>.</p>
+  <div class="labslot"></div>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">מה קורה באמת</h3>
+      <p>בדו-ממד המודל שייך למחלקת <b>Potts עם 3 מצבים</b>, שמעברו <b>רציף</b> (Baxter, פתרון מדויק). התנודות בדו-ממד חזקות מספיק כדי "למחוק" את האיבר המעוקב.</p>
+      <p>הניסוי מסכים: מעבר Kr/גרפיט רציף, עם מעריך α = 0.34±0.01 (תחזית Potts-3: ⅓).</p></div>
+    <div class="card"><h3 style="margin-top:0">הלקח</h3>
+      <p>אותה סימטריה (איבר מעוקב):</p>
+      <ul><li>תלת-ממד (Cu₃Au) ⇒ <b>חד</b></li><li>דו-ממד (משולשי ⅓) ⇒ <b>רציף</b></li></ul>
+      <p class="cap">ככל שהממד נמוך יותר, תאוריות "ממוצע" מאבדות תוקף. זה המניע להשתמש בסימולציה ולא רק בתאוריה.</p></div>
+  </div>
+  <div class="charts"><div class="chartbox tall"><canvas class="d1"></canvas></div><div class="chartbox tall"><canvas class="d2"></canvas></div></div>
+  <p class="cap">נתוני GPU לסריג המשולשי (L=48): הסדר נעלם סביב T ≈ 1.37 – בחצי מהטמפרטורה שהשדה הממוצע (מקווקו) מנבא.</p>
+  <div class="callout warn"><b>חשיבה ביקורתית: גודל סריג אחד לא מספיק.</b> בסריג יחיד הירידה של ψ נראית תלולה, ומעבר רציף חד ומעבר מסדר ראשון חלש נראים דומים. ההכרעה דורשת כמה גדלי סריג (חיתוך בינדר, היסטוגרמות, חימום מול קירור) – ריצות L = 24, 48, 72 בשני הכיוונים נמצאות כעת בתור על ה-GPU ויתווספו כאן. התחזית התאורטית (Potts-3, פתרון מדויק של Baxter) היא מעבר רציף.</div>
+  <details class="deep"><summary>להעמקה: Mermin–Wagner ומה מותר בדו-ממד</summary><div><p>בדו-ממד סדר ארוך-טווח של סימטריה <b>רציפה</b> אסור (Mermin–Wagner). כאן הסימטריה <b>בדידה</b> (3 וריאנטים), ולכן סדר מותר – אבל התנודות עדיין חזקות מספיק כדי לשנות את סוג המעבר.</p></div></details>
+  ${modelBox(['סוג המעבר בדו-ממד (Potts-3) – תואם לניסוי Kr/גרפיט'], ['אינטראקציה עם המשטח (פוטנציאל מחזורי) מוכנסת רק דרך הסריג', 'שכבות ספוחות אמיתיות יכולות גם "להתיך" (לא רק סדר–אי-סדר)'])}`,
+  setup(root) {
+    const D = R(), [c0, , c2, , cm] = PAL();
+    if (!D.tri) { noData(root, '.d1'); noData(root, '.d2'); return; }
+    const s = D.tri[Object.keys(D.tri)[0]], Ts = [...Array(150).keys()].map(i => 0.9 + i / 149 * 2.0);
+    chartIn(root, '.d1', { x: 'T / J', y: 'ψ', yr: [0, 1.02], title: 'משולשי ⅓: פרמטר סדר' },
+      [{ name: 'מונטה קרלו GPU', x: s.T, y: s.psi, err: s.psi_err, color: c0, points: true },
+       { name: 'Bragg–Williams', x: Ts, y: Theory.bwCurve(Ts, 3, 6, 1 / 3).map(b => b.psi), color: cm, dash: [6, 4] }]);
+    chartIn(root, '.d2', { x: 'T / J', y: 'C / k_B', title: 'חום סגולי' }, [{ x: s.T, y: s.C, color: c2, points: true }]);
+  } },
+
+// ============================================================================ 9
+{ id: 'kinetics', group: 'זמן', title: 'קינטיקה: איך מגיעים לסדר',
+  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 3, init: 'random', color: 'domain', tab: 'time', autorun: false },
+  html: () => `
+  <div class="kicker">פרק 9 · מימד הזמן</div>
+  <h1>מה קורה כשמקררים מהר?</h1>
+  <p class="lead">תרמודינמיקה אומרת <b>מה</b> המצב הסופי; קינטיקה אומרת <b>כמה זמן</b> לוקח להגיע אליו. לחצו "⚡ הקפאה מהירה" וצפו בסדר נוצר בהרבה מקומות בבת אחת.</p>
+  <div class="labslot"></div>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">תחומים אנטי-פאזה</h3>
+      <p>כל אזור "בוחר" וריאנט משלו (צבע בצביעת התחומים). היכן שאזורים נפגשים נוצר <b>גבול אנטי-פאזה</b>. הגבולות עולים אנרגיה ולכן מתכווצים לאט: גודל התחום גדל כמו <span class="ltr">ℓ ∝ t<sup>1/2</sup></span> (Allen–Cahn).</p></div>
+    <div class="card"><h3 style="margin-top:0">שני סוגי "זמן" בסימולציה</h3>
+      <p><b>החלפה גלובלית:</b> כל אטום יכול להחליף מקום עם כל אטום – לא פיזיקלי, אבל מגיע לשיווי משקל מהר. מתאים לתרמודינמיקה.</p>
+      <p><b>החלפת שכנים:</b> רק שכנים מחליפים – כמו דיפוזיה. מתאים לקינטיקה. (⚙ הגדרות → דינמיקה)</p></div>
+  </div>
+  <div class="callout warn"><b>מה חסר:</b> בסגסוגת אמיתית אטומים זזים דרך <b>חללים</b> (vacancies), וקצב הדיפוזיה תלוי באנרגיית שפעול. לכן "צעד מונטה קרלו" אינו שנייה; כדי לתרגם לזמן אמיתי צריך מודל קינטי משלים.</div>
+  ${modelBox(['היווצרות תחומים, גבולות אנטי-פאזה, התגבשות (coarsening)'], ['זמן פיזיקלי (שניות) ומנגנון החללים', 'אנרגיית גבולות תלויה בשכנים שניים ובמאמצים'])}`,
+  setup(root, lab) { lab.clickSeg('color', 'domain'); } },
+
+// ============================================================================ 10
+{ id: 'hood', group: 'מאחורי הקלעים', title: 'מתחת למכסה: שיטה ואימות',
+  preset: null,
+  html: () => `
+  <div class="kicker">פרק 10 · שיטה, אימות וחשיבה ביקורתית</div>
+  <h1>איך יודעים שהסימולציה נכונה?</h1>
+  <h2>1. השיטה הסטטיסטית</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">האנסמבל הקנוני</h3><p>סגסוגת בטמפרטורה T והרכב קבוע. כל סידור σ מופיע בהסתברות בולצמן:</p>
+      <div class="eq">P(σ) = e<sup>−E(σ)/k<sub>B</sub>T</sup> / Z          ⟨A⟩ = Σ<sub>σ</sub> A(σ) P(σ)</div>
+      <p>הבעיה: ל-1,000 אטומים יש יותר מ-10<sup>300</sup> סידורים. אי אפשר לסכום.</p></div>
+    <div class="card"><h3 style="margin-top:0">מונטה קרלו בשרשרת מרקוב (MCMC)</h3><p>מייצרים סדרת סידורים שבה כל סידור מופיע בתדירות בולצמן (detailed balance), ואז <b>ממוצע לאורך הסדרה = ממוצע תרמודינמי</b>. הצעד: Kawasaki–Metropolis (פרק 1).</p></div>
+  </div>
+  <h2>2. איך מקבלים מספר אמין</h2>
+  <table class="t"><tr><th>שלב</th><th>מה עשינו</th><th>למה</th></tr>
+    <tr><td>שיווי משקל</td><td>זורקים את תחילת כל ריצה; מגיעים משני הכיוונים (חימום מסדר / קירור מאקראי)</td><td>שהתוצאה לא תלויה בהתחלה</td></tr>
+    <tr><td>ממוצעים</td><td>256 רפליקות בלתי תלויות על GPU × מאות דגימות בזמן</td><td>הקטנת רעש סטטיסטי</td></tr>
+    <tr><td>פסי שגיאה</td><td>סטיית תקן בין רפליקות / √R</td><td>רפליקות בלתי תלויות ⇒ אין בעיית אוטוקורלציה ביניהן</td></tr>
+    <tr><td>גודל סופי</td><td>3 גדלי סריג לכל מערכת, חיתוך בינדר</td><td>בסריג סופי אין מעבר חד; מחלצים את הגבול האינסופי</td></tr>
+    <tr><td>היסטוגרמות</td><td>שומרים את כל הדגימות, לא רק ממוצע</td><td>זיהוי סוג המעבר</td></tr>
+    <tr><td>אקראיות</td><td>מחולל נפרד לכל רפליקה (xorshift64*, splitmix64 seed); בדפדפן xoshiro128**</td><td>רפליקות בלתי תלויות, שחזוריות</td></tr></table>
+  <h2>3. אימות מול תוצאות ידועות</h2>
+  <table class="t"><tr><th>בדיקה</th><th>סימולציה</th><th>ערך ידוע</th><th></th></tr>
+    <tr><td>ללא אינטראקציות (J=0): מגנטיזציה</td><td>tanh(h/T)</td><td>tanh(h/T)</td><td class="ok">✓</td></tr>
+    <tr><td>2D ריבועי: ψ(T=2.0) (Onsager/Yang)</td><td class="num">0.911</td><td class="num">0.911</td><td class="ok">✓</td></tr>
+    <tr><td>2D ריבועי: אנרגיה (GPU, L=64)</td><td class="num">−1.7463</td><td class="num">−1.7456</td><td class="ok">✓</td></tr>
+    <tr><td>3D קובי פשוט: T<sub>c</sub> מחיתוך בינדר</td><td class="num">4.5115</td><td class="num">4.5115</td><td class="ok">✓</td></tr>
+    <tr><td>bcc (פליז β): T<sub>c</sub> מחיתוך בינדר</td><td class="num">6.3544</td><td class="num">6.3544</td><td class="ok">✓</td></tr>
+    <tr><td>fcc ¼ (Cu₃Au): מעבר חד עם היסטרזיס</td><td class="num">1.82–1.86</td><td class="num">1.81 ± 0.03</td><td class="ok">✓</td></tr>
+    <tr><td>GPU מול CPU: אותה דינמיקה</td><td class="num">0.083</td><td class="num">0.089</td><td class="ok">✓</td></tr></table>
+  <h2>4. חשיבה ביקורתית: מה השתבש, ואיך גילינו</h2>
+  <div class="callout warn"><b>תחומים אנטי-פאזה בהתחלה אקראית.</b> בטמפרטורה נמוכה רפליקות שהתחילו אקראיות נתקעו עם כמה תחומים, ו-ψ נראה נמוך מהאמת (0.75 במקום 0.96). <b>תיקון:</b> מגיעים לשיווי משקל משני הכיוונים, ומשווים.</div>
+  <div class="callout warn"><b>האטה קריטית בסריג גדול.</b> בסריג 96×96 חיתוך בינדר יצא 2.308 במקום 2.269 – הסטייה <b>גדלה</b> עם הסריג, הפוך מהצפוי. האבחנה: ליד T<sub>c</sub> זמן הרלקסציה גדל כמו L², והריצה הייתה קצרה מדי. <b>תיקון:</b> ריצה ארוכה פי 7.5 משני הכיוונים. <span class="sqfix"></span>
+  <br><b>הלקח:</b> בלי ערך מדויק להשוואה היינו מדווחים על T<sub>c</sub> = 2.31 בביטחון.</div>
+  <div class="callout warn"><b>ψ בקירור של fcc.</b> גבולות אנטי-פאזה "חינמיים" במודל שכנים-ראשונים ⇒ ψ נמוך למרות שהאנרגיה כמעט מושלמת. <b>מסקנה:</b> להשתמש באנרגיה כמדד להיסטרזיס.</div>
+  <div class="callout"><b>כיוון שנבדק ונזנח: אפקט מפמבה.</b> בדקנו אם מגנט חם מגיע לשיווי משקל מהר יותר מפושר (סריגים 32–128, עד 4,096 רפליקות). לא נמצא אפקט מובהק, והיתרון של התחלה ליד T<sub>c</sub> הוא אפקט גודל-סופי. הכיוון נזנח כי מפמבה אינו מעבר פאזה. (הקוד בארכיון.)</div>
+  <h2>5. כלים</h2>
+  <table class="t"><tr><th>שלב</th><th>כלי</th></tr>
+    <tr><td>מחקר</td><td>Python, NumPy, Numba (CPU), numba-cuda על GPU (RTX 4050): רפליקה לכל ליבה, ‎~5×10⁹ ניסיונות/שנייה</td></tr>
+    <tr><td>הכלי הזה</td><td>HTML + JavaScript בלבד: חישוב ב-Web Worker, תלת-ממד ב-WebGL, גרפים ב-Canvas. ללא ספריות חיצוניות.</td></tr>
+    <tr><td>קוד</td><td><a href="https://github.com/netanel1707-yemen/alloy-ordering-lab" target="_blank">github.com/netanel1707-yemen/alloy-ordering-lab</a></td></tr></table>
+  <h2>6. מקורות</h2>
+  <ul class="cap" style="font-size:.92em">
+    <li>Onsager, Phys. Rev. 65, 117 (1944); Yang, Phys. Rev. 85, 808 (1952) – פתרון מדויק בדו-ממד.</li>
+    <li>Bragg &amp; Williams, Proc. R. Soc. A 145, 699 (1934) – תאוריית השדה הממוצע לסגסוגות.</li>
+    <li>Landau, Zh. Eksp. Teor. Fiz. 7, 19 (1937) – תורת מעברי פאזה.</li>
+    <li>Cowley, Phys. Rev. 77, 669 (1950) – סדר קצר-טווח ב-Cu₃Au.</li>
+    <li>Binder, Z. Phys. B 43, 119 (1981) – קומולנט בינדר.</li>
+    <li>Frontera et al., arXiv:cond-mat/9604150 – fcc A₃B, T<sub>c</sub> = 1.81.</li>
+    <li>Stübel &amp; Janke, arXiv:1810.05006 – fcc x=½, T<sub>0</sub> = 1.735.</li>
+    <li>Ferrenberg, Landau &amp; Wong, PRL 69, 3382 (1992) – בדיקת מחוללים אקראיים בעזרת איזינג.</li>
+    <li>Baxter, Exactly Solved Models (1982) – מודל Potts.</li>
+  </ul>`,
+  setup(root) {
+    const D = R();
+    if (D.square_long && D.square_long.heat && D.square_long.cool) {
+      const h = D.square_long.heat, c = D.square_long.cool;
+      const k = h.T.reduce((b, t, i) => Math.abs(t - 2.25) < Math.abs(h.T[b] - 2.25) ? i : b, 0);
+      root.querySelector('.sqfix').innerHTML = `<b>תוצאה:</b> ב-T=${h.T[k].toFixed(3)} חימום ψ=${h.psi[k].toFixed(3)}, קירור ψ=${c.psi[k].toFixed(3)}, מדויק ${Theory.yang(h.T[k]).toFixed(3)}.`;
+    }
+  } },
+
+// ============================================================================ 11
+{ id: 'summary', group: 'מאחורי הקלעים', title: 'סיכום והמלצות',
+  preset: null,
+  html: () => `
+  <div class="kicker">פרק 11 · סיכום</div>
+  <h1>מה למדנו</h1>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">תשובה לשאלה</h3>
+      <p><b>למה פליז β מתסדר ברציפות ו-Cu₃Au בקפיצה?</b></p>
+      <ol><li><b>סימטריה:</b> ל-B2 שני וריאנטים ⇒ F(η)=F(−η) ⇒ אין איבר מעוקב ⇒ רציף. ל-L1₂ ארבעה וריאנטים ⇒ איבר מעוקב מותר ⇒ חד.</li>
+      <li><b>הסימולציה מאשרת:</b> קפיצה, היסטרזיס ושתי פסגות ב-fcc; ירידה רציפה, התבדרות C ו-χ וחיתוך בינדר ב-bcc.</li>
+      <li><b>הממד קובע אם לנדאו צודק:</b> בדו-ממד (משולשי ⅓) אותה סימטריה נותנת מעבר רציף.</li></ol></div>
+    <div class="card"><h3 style="margin-top:0">המלצות</h3>
+      <ol><li>לא לסמוך על שדה ממוצע למספרים: טעות של 26%–80% ב-T<sub>c</sub>, ושגיאה בסוג המעבר בדו-ממד.</li>
+      <li>במונטה קרלו: תמיד להגיע לשיווי משקל משני הכיוונים, להשוות כמה גדלי סריג, ולאמת מול תוצאה מדויקת לפני שסומכים על תוצאה חדשה.</li>
+      <li>לזהות מעבר חד לפי <b>כמה</b> עדויות יחד (קפיצה, היסטרזיס, היסטוגרמה) – ולבדוק שהן לא נעלמות בסריג גדול.</li>
+      <li>להמשך: מודלים משלימים – J<sub>2</sub> ו-CVM לכיול, עיוות סריג, חללים לקינטיקה אמיתית.</li></ol></div>
+  </div>
+  ${modelBox(MODEL_BOX.base.yes, MODEL_BOX.base.no)}`,
+  setup() {} },
+];

@@ -1,0 +1,315 @@
+/*
+ * The live laboratory: one simulation (Web Worker) + lattice view + controls + live charts.
+ * A single Lab instance is moved between chapters (lab.mount(slot, preset)).
+ */
+
+// Reference transition temperatures (units of J) for the presets of this tool.
+function tcRef(lattice, x) {
+  const near = (a, b) => Math.abs(a - b) < 0.02;
+  if (lattice === 'square' && near(x, 0.5)) return { Tc: 2 / Math.log(1 + Math.SQRT2), src: 'אונסאגר (מדויק)' };
+  if (lattice === 'sc' && near(x, 0.5)) return { Tc: 4.5115, src: 'ספרות' };
+  if (lattice === 'bcc' && near(x, 0.5)) return { Tc: 6.3544, src: 'ספרות + המחקר שלנו' };
+  if (lattice === 'fcc' && near(x, 0.25)) return { Tc: 1.81, src: 'ספרות (מסדר ראשון)' };
+  if (lattice === 'fcc' && near(x, 0.5)) return { Tc: 1.735, src: 'ספרות (מסדר ראשון)' };
+  if (lattice === 'triangular' && near(x, 1 / 3)) return { Tc: 1.37, src: 'המדידה שלנו (L=48), בקירוב' };
+  return null;
+}
+
+// Kelvin calibration (one experimental point per structure): only to give a feeling of scale.
+function kelvin(lattice, x) {
+  if (lattice === 'bcc' && Math.abs(x - 0.5) < 0.02) return { K: 741 / 6.3544, name: 'CuZn' };
+  if (lattice === 'fcc' && Math.abs(x - 0.25) < 0.02) return { K: 663 / 1.81, name: 'Cu₃Au' };
+  return null;
+}
+
+const INTERP = {
+  species: { A: 'אטום A (Cu)', B: 'אטום B (Zn / Au)' },
+  domain: { A: 'מיעוט, צבוע לפי תת-סריג', B: 'רוב (חיוור)' },
+  spin: { A: 'ספין ↑', B: 'ספין ↓' },
+  gas: { A: 'מולקולה', B: 'אתר ריק' },
+};
+
+class Lab {
+  constructor() {
+    this.el = document.createElement('div');
+    this.el.className = 'lab';
+    this.el.innerHTML = `
+      <div class="lab-view">
+        <canvas class="c2d"></canvas><canvas class="c3d" style="display:none"></canvas>
+        <div class="vtools">
+          <div class="seg" data-k="color">
+            <button data-v="species" class="on">סוגי אטומים</button>
+            <button data-v="domain">תחומים</button>
+            <button data-v="spin">ספינים</button>
+            <button data-v="gas">גז סריג</button>
+          </div>
+          <div class="seg only3d" data-k="hide"><button data-v="0" class="on">כל האטומים</button><button data-v="1">רק המיעוט</button></div>
+        </div>
+        <span class="live off">⏸ מושהה</span>
+        <div class="legend"><span class="lgA" style="--c:var(--A)"></span><span class="lgB" style="--c:var(--B)"></span></div>
+        <div class="hint3d only3d">גרור לסיבוב · גלגלת להגדלה</div>
+      </div>
+      <div class="lab-side">
+        <div class="readout">
+          <div class="big"><label>טמפרטורה T/J</label><b class="rT">–</b></div>
+          <div class="big"><label>T / T<sub>c</sub></label><b class="rTr">–</b></div>
+          <div><label>זמן (MCS)</label><b class="rt">0</b></div>
+          <div class="big"><label>סדר ארוך-טווח ψ</label><b class="rpsi">–</b></div>
+          <div><label>אנרגיה לאתר e/J</label><b class="re">–</b></div>
+          <div><label>סדר קצר-טווח α₁</label><b class="ra">–</b></div>
+        </div>
+        <div class="ctl">
+          <div class="row">
+            <button class="btn primary bplay">▶ הפעל</button>
+            <button class="btn bstep" title="צעד מונטה קרלו אחד (MCS)">צעד ⏭</button>
+            <button class="btn small brand">התחל אקראי</button>
+            <button class="btn small bord">התחל מסודר</button>
+          </div>
+          <div class="sl"><span>טמפרטורה</span><input type="range" class="sT" min="0" max="1000" value="500"><output class="oT"></output></div>
+          <div class="tc-scale"><i class="tcmark">T<sub>c</sub></i></div>
+          <div class="row">
+            <button class="btn small bheat">🔥 חמם לאט</button>
+            <button class="btn small bcool">❄ קרר לאט</button>
+            <button class="btn small bquench" title="קירור פתאומי ל-0.4·Tc">⚡ הקפאה מהירה</button>
+            <span class="kel" style="font-size:13px;color:var(--muted)"></span>
+          </div>
+          <div class="sl"><span>מהירות</span><input type="range" class="sSpeed" min="0.1" max="3" step="0.1" value="1"><output class="oS">×1</output></div>
+          <details class="adv"><summary style="cursor:pointer;color:var(--accent);font-size:14px">⚙ הגדרות המערכת (סריג, הרכב, גודל, דינמיקה)</summary>
+            <div class="row" style="margin-top:8px">
+              <label>סריג <select class="selLat">
+                <option value="square">ריבועי 2D</option><option value="triangular">משולשי 2D</option>
+                <option value="sc">קובי פשוט 3D</option><option value="bcc">bcc 3D (פליז β)</option><option value="fcc">fcc 3D (Cu₃Au)</option></select></label>
+              <label>גודל L <select class="selL"></select></label>
+            </div>
+            <div class="row">
+              <label>הרכב x<sub>A</sub> <select class="selX"></select></label>
+              <label>דינמיקה <select class="selDyn"><option value="global">החלפה גלובלית (שיווי משקל מהיר)</option><option value="local">החלפת שכנים (דיפוזיה)</option></select></label>
+            </div>
+            <div class="sl"><span>J₂ / J₁</span><input type="range" class="sJ2" min="-0.5" max="0.5" step="0.05" value="0"><output class="oJ2">0</output></div>
+            <div class="cap">J₁&gt;0: אטומים שונים "מושכים" ⇒ סדר. J₂ = אינטראקציה עם שכן שני.</div>
+          </details>
+        </div>
+      </div>
+      <div class="lab-charts">
+        <div class="charttabs">
+          <div class="seg" data-k="tab"><button data-v="time" class="on">📈 בזמן אמת</button><button data-v="scan">🌡 סריקת טמפרטורה</button><button data-v="hist">📊 היסטוגרמת אנרגיה</button></div>
+          <span class="scanbtns" style="display:none">
+            <button class="btn small bscanC">סרוק בקירור ↓</button>
+            <button class="btn small bscanH">סרוק בחימום ↑</button>
+            <span class="scanstat cap"></span>
+          </span>
+        </div>
+        <div class="charts">
+          <div class="chartbox"><canvas class="ch1"></canvas></div>
+          <div class="chartbox"><canvas class="ch2"></canvas></div>
+        </div>
+        <div class="cap chcap"></div>
+      </div>`;
+    const q = s => this.el.querySelector(s);
+    this.q = q;
+    this.r2 = new Render2D(q('.c2d'));
+    this.r3 = new Render3D(q('.c3d'));
+    this.ch1 = new Chart(q('.ch1'), {}); this.ch2 = new Chart(q('.ch2'), {});
+    this.engine = new Engine(m => this.onMsg(m));
+    this.p = { lattice: 'square', L: 48, xA: 0.5, J1: 1, J2: 0, T: 1.5, init: 'random', local: false, seed: 7 };
+    this.tab = 'time'; this.series = []; this.ehist = []; this.scanPts = []; this.running = false;
+    this.bind();
+  }
+
+  // ------------------------------------------------------------------ wiring
+  bind() {
+    const q = this.q;
+    this.el.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      const k = seg.dataset.k, v = b.dataset.v;
+      if (k === 'color') this.setColor(v);
+      if (k === 'hide') { this.r3.hideMajority = v === '1'; this.draw(); }
+      if (k === 'tab') this.setTab(v);
+    }));
+    q('.bplay').onclick = () => this.running ? this.pause() : this.run();
+    q('.bstep').onclick = () => this.engine.send('step', { n: 1 });
+    q('.brand').onclick = () => { this.engine.send('randomize'); this.resetSeries(); };
+    q('.bord').onclick = () => { this.engine.send('order'); this.resetSeries(); };
+    q('.sT').oninput = () => { this.setT(this.sliderT(), false); };
+    q('.sSpeed').oninput = e => { q('.oS').textContent = '×' + e.target.value; this.engine.send('set', { speed: +e.target.value }); };
+    q('.bheat').onclick = () => this.ramp(+1);
+    q('.bcool').onclick = () => this.ramp(-1);
+    q('.bquench').onclick = () => { const tc = this.tc(); this.engine.send('randomize'); this.resetSeries(); this.setT(0.4 * tc, true); this.run(); };
+    q('.selLat').onchange = e => { const lat = e.target.value; this.load({ lattice: lat, ...this.defaultsFor(lat), Tr: 0.8 }); };
+    q('.selL').onchange = e => this.load({ L: +e.target.value });
+    q('.selX').onchange = e => this.load({ xA: +e.target.value });
+    q('.selDyn').onchange = e => { this.p.local = e.target.value === 'local'; this.engine.send('set', { local: this.p.local }); };
+    q('.sJ2').oninput = e => { q('.oJ2').textContent = e.target.value; this.p.J2 = +e.target.value; this.engine.send('set', { J2: this.p.J2 }); };
+    q('.bscanC').onclick = () => this.scan('cool');
+    q('.bscanH').onclick = () => this.scan('heat');
+  }
+
+  defaultsFor(lat) {
+    return {
+      square: { L: 48, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 12, xA: 0.5 },
+      bcc: { L: 10, xA: 0.5 }, fcc: { L: 8, xA: 0.25 },
+    }[lat];
+  }
+
+  fillSelects() {
+    const q = this.q, lat = this.p.lattice;
+    const Ls = { square: [16, 24, 32, 48, 64, 96], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16], bcc: [6, 8, 10, 12, 14], fcc: [4, 6, 8, 10] }[lat];
+    const Xs = { square: [[0.5, '1/2 (AB)'], [0.4, '0.40'], [0.3, '0.30']], triangular: [[1 / 3, '1/3'], [0.5, '1/2']],
+      sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']] }[lat];
+    q('.selLat').value = lat;
+    q('.selL').innerHTML = Ls.map(L => `<option ${L === this.p.L ? 'selected' : ''}>${L}</option>`).join('');
+    q('.selX').innerHTML = Xs.map(([v, t]) => `<option value="${v}" ${Math.abs(v - this.p.xA) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('');
+  }
+
+  // ------------------------------------------------------------------ public
+  mount(slot, preset = {}) {
+    slot.appendChild(this.el);
+    const need = ['lattice', 'L', 'xA', 'init', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
+    if (preset.color) this.clickSeg('color', preset.color);
+    if (preset.tab) this.clickSeg('tab', preset.tab);
+    if (need) this.load(preset);
+    else if (preset.Tr !== undefined) this.setT(preset.Tr * this.tc(), true);
+    if (preset.autorun) this.run(); else if (preset.autorun === false) this.pause();
+    setTimeout(() => this.draw(), 50);
+  }
+  clickSeg(k, v) { const b = this.el.querySelector(`.seg[data-k=${k}] button[data-v="${v}"]`); if (b) b.click(); }
+
+  load(preset) {
+    const { autorun, color, tab, reload, Tr, ...rest } = preset;
+    Object.assign(this.p, rest);
+    const tc = this.tc();
+    if (Tr !== undefined) this.p.T = Tr * tc;
+    this.pause();
+    this.engine.init({ ...this.p });
+    this.fillSelects(); this.resetSeries(); this.scanPts = [];
+    this.updateTSlider();
+  }
+
+  tc() { const r = tcRef(this.p.lattice, this.p.xA); if (r) return r.Tc; const L = Theory.LATTICES[this.p.lattice]; return 0.7 * L.z * 0.5; }
+  tMax() { return 2.2 * this.tc(); }
+  sliderT() { return 0.02 * this.tc() + (+this.q('.sT').value / 1000) * (this.tMax() - 0.02 * this.tc()); }
+  updateTSlider() {
+    const tmin = 0.02 * this.tc(), f = (this.p.T - tmin) / (this.tMax() - tmin);
+    this.q('.sT').value = Math.round(Math.max(0, Math.min(1, f)) * 1000);
+    this.q('.oT').textContent = this.p.T.toFixed(3);
+    const fc = (this.tc() - tmin) / (this.tMax() - tmin);
+    const m = this.q('.tcmark'); m.style.left = (fc * 100) + '%';
+    m.style.display = tcRef(this.p.lattice, this.p.xA) ? '' : 'none';
+  }
+  setT(T, moveSlider) {
+    this.p.T = T; this.engine.send('set', { T, ramp: 0 }); this.ehist = [];
+    if (moveSlider) this.updateTSlider(); else this.q('.oT').textContent = T.toFixed(3);
+  }
+  ramp(dir) {
+    // full sweep of the range in ~ 1500 MCS
+    const rate = dir * 1.6 * this.tc() / 1500;
+    this.engine.send('set', { ramp: rate }); this.run();
+  }
+  run() { this.running = true; this.engine.send('run'); this.ui(); }
+  pause() { this.running = false; this.engine.send('pause'); this.ui(); }
+  ui() {
+    const b = this.q('.bplay'); b.textContent = this.running ? '⏸ השהה' : '▶ הפעל';
+    const l = this.q('.live'); l.textContent = this.running ? '● חי' : '⏸ מושהה'; l.classList.toggle('off', !this.running);
+  }
+  setColor(v) {
+    this.r2.mode = v; this.r3.mode = v;
+    const I = INTERP[v]; this.q('.lgA').textContent = I.A; this.q('.lgB').textContent = I.B;
+    this.q('.legend').style.display = v === 'domain' ? 'none' : '';
+    this.draw();
+  }
+  setTab(v) {
+    this.tab = v; this.q('.scanbtns').style.display = v === 'scan' ? '' : 'none'; this.drawCharts();
+  }
+  resetSeries() { this.series = []; this.ehist = []; }
+
+  scan(dir) {
+    const tc = this.tc(), n = 16, lo = 0.55 * tc, hi = 1.5 * tc;
+    const Ts = [...Array(n).keys()].map(k => lo + (hi - lo) * k / (n - 1));
+    if (dir === 'cool') Ts.reverse();
+    const N = this.info ? this.info.N : 2000, neq = N > 3000 ? 250 : 400, nmeas = N > 3000 ? 300 : 500;
+    this.scanPts = []; this.scanDir = dir;
+    if (dir === 'cool') this.engine.send('randomize');
+    this.engine.send('scan', { Ts, neq, nmeas, start: dir === 'heat' ? 'ordered' : 'random' });
+    this.running = true; this.ui();
+    this.q('.scanstat').textContent = 'סורק… כל נקודה: שיווי משקל ואז מדידה';
+  }
+
+  // ------------------------------------------------------------------ messages
+  onMsg(m) {
+    if (m.type === 'init') {
+      this.info = m; const d3 = m.dim === 3;
+      this.q('.c2d').style.display = d3 ? 'none' : ''; this.q('.c3d').style.display = d3 ? '' : 'none';
+      this.el.querySelectorAll('.only3d').forEach(e => e.style.display = d3 ? '' : 'none');
+      (d3 ? this.r3 : this.r2).setLattice(m);
+      return;
+    }
+    if (m.type === 'state') {
+      this.st = m; this.p.T = m.T;
+      const tc = this.tc(), k = kelvin(this.p.lattice, this.p.xA);
+      const f = (v, d = 3) => (v === undefined ? '–' : v.toFixed(d));
+      this.q('.rT').textContent = f(m.T); this.q('.rTr').textContent = f(m.T / tc, 2);
+      this.q('.rt').textContent = m.t.toLocaleString('en');
+      this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
+      this.q('.kel').textContent = k ? `≈ ${Math.round(m.T * k.K)} K ב-${k.name}` : '';
+      if (document.activeElement !== this.q('.sT')) this.updateTSlider();
+      if (m.spins) { this.spins = m.spins; this.draw(); }
+      if (m.running) {
+        this.series.push([m.t, m.T, m.e, m.psi, m.alpha1]); if (this.series.length > 1500) this.series.shift();
+        this.ehist.push(m.e); if (this.ehist.length > 1500) this.ehist.shift();
+      }
+      this.drawChartsThrottled();
+      return;
+    }
+    if (m.type === 'scan') {
+      this.scanPts = m.points;
+      this.q('.scanstat').textContent = m.done ? 'הסריקה הסתיימה ✓' : `נקודה ${m.points.length} מתוך 16…`;
+      this.drawCharts(); return;
+    }
+    if (m.type === 'stopped') { this.running = false; this.ui(); }
+  }
+
+  draw() { if (!this.info || !this.spins) return; (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins); }
+  drawChartsThrottled() { const now = performance.now(); if (now - (this._lc || 0) > 120) { this._lc = now; this.drawCharts(); } }
+
+  drawCharts() {
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const acc = css('--accent'), A = css('--A'), muted = css('--muted'), bad = css('--bad'), good = css('--good');
+    const tc = this.tc(), ref = tcRef(this.p.lattice, this.p.xA), cap = this.q('.chcap');
+    if (this.tab === 'time') {
+      const S = this.series, t = S.map(r => r[0]);
+      this.ch1.opt = { x: 'זמן (MCS)', y: 'ψ , α₁', yr: [-1, 1] };
+      this.ch1.set([{ name: 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: acc },
+        { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: A }]);
+      this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
+      this.ch2.set([{ name: 'אנרגיה לאתר', x: t, y: S.map(r => r[2]), color: good }]);
+      cap.textContent = 'ψ = 1 סדר מושלם, ψ ≈ 0 אין סדר. α₁ < 0: אטום מעדיף שכן מהסוג השני (סדר מקומי). צעד זמן (MCS) = ניסיון החלפה אחד לכל אטום.';
+    } else if (this.tab === 'scan') {
+      const P = this.scanPts, T = P.map(p => p.T);
+      const L = Theory.LATTICES[this.p.lattice];
+      const Tf = [...Array(120).keys()].map(k => 0.5 * tc + k / 119 * 1.2 * tc);
+      const ser1 = [{ name: 'מונטה קרלו (חי)', x: T, y: P.map(p => p.psi), color: acc, points: true, line: false }];
+      const bwTs = [...Array(140).keys()].map(k => 0.5 * tc + k / 139 * (Math.max(1.6 * tc, 1.15 * L.z * 0.5 * 1.0) - 0.5 * tc));
+      const bw = Theory.bwCurve(bwTs, L.n, L.z, this.p.xA);
+      ser1.push({ name: 'שדה ממוצע (Bragg–Williams)', x: bwTs, y: bw.map(b => b.psi), color: muted, dash: [6, 4] });
+      if (this.p.lattice === 'square' && Math.abs(this.p.xA - 0.5) < 0.01)
+        ser1.push({ name: 'מדויק (אונסאגר/יאנג)', x: Tf, y: Tf.map(Theory.yang), color: bad, width: 1.5 });
+      this.ch1.opt = { x: 'T / J', y: 'ψ', yr: [0, 1.02] };
+      this.ch1.set(ser1, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: 'bl' });
+      this.ch2.opt = { x: 'T / J', y: 'C / k_B   (חום סגולי)' };
+      this.ch2.set([{ name: 'C = N·Var(e)/T²', x: T, y: P.map(p => p.C), color: bad, points: true }], { vlines: ref ? [{ x: tc, label: 'Tc' }] : [] });
+      cap.textContent = 'כל נקודה: הגעה לשיווי משקל ואז ממוצע על מאות צעדים. החום הסגולי מחושב מתנודות האנרגיה (תנודה–דיסיפציה). קו מקווקו: תאוריית השדה הממוצע של אותו מודל – שימו לב כמה היא מגזימה ב-Tc.';
+    } else {
+      const E = this.ehist; if (E.length < 20) { this.ch1.set([]); this.ch2.set([]); cap.textContent = 'הפעילו את הסימולציה בטמפרטורה קבועה כדי לאסוף היסטוגרמה.'; return; }
+      const lo = Math.min(...E), hi = Math.max(...E), nb = 30, w = (hi - lo) / nb || 1e-3, h = new Array(nb).fill(0);
+      E.forEach(e => h[Math.min(nb - 1, Math.floor((e - lo) / w))]++);
+      const xs = h.map((_, i) => lo + (i + 0.5) * w);
+      this.ch1.opt = { x: 'e / J', y: 'P(e)  (שכיחות)' };
+      this.ch1.set([{ x: xs, y: h.map(v => v / E.length / w), color: acc, bars: true }]);
+      const t = this.series.map(r => r[0]);
+      this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
+      this.ch2.set([{ x: t, y: this.series.map(r => r[2]), color: good }]);
+      cap.textContent = `התפלגות האנרגיה ב-T = ${this.p.T.toFixed(3)} (מאופסת בכל שינוי טמפרטורה). פסגה אחת = פאזה אחת. שתי פסגות ליד Tc = דו-קיום שתי פאזות ⇒ מעבר מסדר ראשון.`;
+    }
+  }
+}
