@@ -27,7 +27,9 @@ function modelBox(yes, no) {
     <div class="miss"><h4>✘ מה חסר במודל</h4><ul>${no.map(x => `<li>${x}</li>`).join('')}</ul></div>
     <div class="foot">בהמשך יתווספו לכלי "מודלים משלימים" (CVM, עיוות סריג ועוד) שסוגרים את השורות בעמודה השמאלית.</div></div>`;
 }
-const showme = (label, preset) => `<button class="btn small showme" data-preset='${JSON.stringify(preset)}'>▶ הראה לי: ${label}</button>`;
+// the preset goes into an HTML attribute: escape it so quotes in a hint text cannot break the markup
+const attr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+const showme = (label, preset) => `<button class="btn small showme" data-preset="${attr(JSON.stringify(preset))}">▶ הראה לי: ${label}</button>`;
 
 
 // ---------------------------------------------------------------- the phase-transition graph
@@ -46,8 +48,8 @@ function heroHTML(title = 'הגרף של מעבר הפאזה') {
 }
 function heroSetup(root, lab) {
   const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--B');
-  const regions = [{ x0: 0, x1: 1, color: css('--A'), alpha: .09, label: 'פאזה מסודרת (ψ > 0)' },
-                   { x0: 1, x1: 2.2, color: B, alpha: .06, label: 'פאזה מופרעת (ψ = 0)' }];
+  const regions = [{ x0: 0, x1: 1, color: css('--A'), alpha: .09, label: 'פאזה מסודרת', short: 'מסודרת', y: 0.55 },
+                   { x0: 1, x1: 2.2, color: B, alpha: .06, label: 'פאזה מופרעת', short: 'מופרעת', y: 0.55 }];
   const W = D.wide || {};
   const base = [];
   if (W.bcc) base.push({ name: 'רציף: פליז β (bcc)', x: W.bcc.T.map(t => t / 6.3544), y: W.bcc.psi, color: B, width: 2.5, points: true });
@@ -64,7 +66,7 @@ function heroSetup(root, lab) {
   const draw = (m) => {
     const ser = base.slice();
     if (m) ser.push({ x: [m.T / lab.tc()], y: [m.psi], color: c3, points: true, line: false, r: 8 });
-    ch1.set(ser, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
+    ch1.set(ser, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'bl' });   // bottom-left corner is empty (ordered phase, psi = 1 is at the top)
   };
   draw(null);
   let last = 0;
@@ -106,24 +108,24 @@ function zoomSetup(root) {
     // 1: order parameter (+ hysteresis loop)
     const s1 = [];
     if (c) s1.push({ x: t, y: h.psi, y2: c.psi, color: c2, alpha: .14 });
-    s1.push({ name: c ? 'חימום ↑' : 'ψ', x: t, y: h.psi, err: h.psi_err, color: c ? c2 : B, points: true });
+    s1.push({ name: c ? 'חימום ↑' : undefined, x: t, y: h.psi, err: h.psi_err, color: c ? c2 : B, points: true });
     if (c) s1.push({ name: 'קירור ↓', x: t, y: c.psi, err: c.psi_err, color: c0, points: true });
     ch[0].opt = { x: 'T / Tc', y: 'ψ', yr: [0, 1.02], title: 'פרמטר הסדר' };
     ch[0].set(s1, { regions: reg, vlines: vl, legend: 'bl' });
     // 2: energy (+ loop)
     const s2 = [];
     if (c) s2.push({ x: t, y: h.e, y2: c.e, color: c2, alpha: .14 });
-    s2.push({ name: c ? 'חימום ↑' : 'e', x: t, y: h.e, err: h.e_err, color: c ? c2 : B, points: true });
+    s2.push({ name: c ? 'חימום ↑' : undefined, x: t, y: h.e, err: h.e_err, color: c ? c2 : B, points: true });
     if (c) s2.push({ name: 'קירור ↓', x: t, y: c.e, err: c.e_err, color: c0, points: true });
     ch[1].opt = { x: 'T / Tc', y: 'e / J', title: 'אנרגיה לאתר' };
     ch[1].set(s2, { regions: reg, vlines: vl, legend: 'tl' });
     // 3: specific heat = energy fluctuations
-    const s3 = [{ name: c ? 'חימום ↑' : 'C', x: t, y: h.C, err: h.C_err, color: c ? c2 : B, points: true }];
+    const s3 = [{ name: c ? 'חימום ↑' : undefined, x: t, y: h.C, err: h.C_err, color: c ? c2 : B, points: true }];
     if (c) s3.push({ name: 'קירור ↓', x: t, y: c.C, err: c.C_err, color: c0, points: true });
     ch[2].opt = { x: 'T / Tc', y: 'C / k_B', title: 'חום סגולי = תנודות האנרגיה' };
     ch[2].set(s3, { regions: reg, vlines: vl, legend: 'tl' });
     // 4: susceptibility = order-parameter fluctuations
-    const s4 = [{ name: c ? 'חימום ↑' : 'χ', x: t, y: h.chi, err: h.chi_err, color: c ? c2 : B, points: true }];
+    const s4 = [{ name: c ? 'חימום ↑' : undefined, x: t, y: h.chi, err: h.chi_err, color: c ? c2 : B, points: true }];
     if (c) s4.push({ name: 'קירור ↓', x: t, y: c.chi, err: c.chi_err, color: c0, points: true });
     ch[3].opt = { x: 'T / Tc', y: 'χ', title: 'סוספטיביליות = תנודות הסדר' };
     ch[3].set(s4, { regions: reg, vlines: vl, legend: 'tl' });
@@ -337,10 +339,10 @@ const CHAPTERS = [
     <div class="card" data-tr="0.05"><h4>אפס מוחלט</h4><div class="tt">T → 0</div><p>רק אנרגיה. <b>סדר מושלם</b>, ψ = 1. שני מצבי יסוד שקולים (איזה תת-סריג מקבל את A) – המערכת "בוחרת" אחד: <b>שבירת סימטריה ספונטנית</b>.</p></div>
     <div class="card" data-tr="0.6"><h4>קר</h4><div class="tt">T ≪ Tc</div><p><b>פגמים בודדים</b> מהבהבים בתוך הסדר. מספרם ∝ e<sup>−ΔE/kT</sup>, ולכן ψ ≈ 1 פחות תיקון זעיר.</p></div>
     <div class="card" data-tr="1.0"><h4>ליד המעבר</h4><div class="tt">T ≈ Tc</div><p><b>תנודות ענק</b>: איים מסודרים בכל הגדלים, נוצרים ונעלמים. אין "גודל אופייני" – התמונה פרקטלית.</p></div>
-    <div class="card" data-tr="3.0"><h4>חם מאוד</h4><div class="tt">T → ∞</div><p>רק אנטרופיה: <b>תמיסה אקראית</b>, ψ = 0, α₁ → 0. אנטרופיית ערבוב k<sub>B</sub>ln2 לאתר.</p></div>
+    <div class="card" data-tr="2.2"><h4>חם מאוד</h4><div class="tt">T → ∞</div><p>רק אנטרופיה: <b>תמיסה אקראית</b>, ψ = 0, α₁ → 0. אנטרופיית ערבוב k<sub>B</sub>ln2 לאתר.</p></div>
   </div>
   <div class="labslot"></div>
-  <div class="callout"><b>נסו:</b> בחרו "🌡 סריקת טמפרטורה" ולחצו "סרוק בקירור". הסימולציה תמדוד ψ(T) ו-C(T) נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (אדום) ולתאוריית השדה הממוצע (מקווקו).</div>
+  <div class="callout"><b>נסו:</b> בחרו "🌡 מול טמפרטורה" ולחצו "סרוק בקירור ↓". הסימולציה תמדוד <span class="ltr">ψ(T)</span> ו-<span class="ltr">C(T)</span> נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (אדום) ולתאוריית השדה הממוצע (מקווקו).</div>
   <h2>מעל T<sub>c</sub>: אין סדר – ויש סדר</h2>
   <p>ממש מעל המעבר ψ = 0 (אין סדר <b>ארוך</b>-טווח), אבל α₁ שלילי: כל אטום עדיין מעדיף שכן מהסוג השני. זה <b>סדר קצר-טווח</b>,
   והוא נמדד בניסוי (פיזור קרני X מפוזר, Cowley 1950 ב-Cu₃Au). שימו לב בגרף "בזמן אמת" ש-α₁ נשאר שלילי גם כש-ψ ≈ 0.</p>
@@ -371,9 +373,9 @@ const CHAPTERS = [
   <p class="lead">פליז β (CuZn) יושב על סריג <b>bcc</b> ומסתדר למבנה <b>B2</b>: נחושת בפינות, אבץ במרכז הקובייה.
   Cu₃Au יושב על סריג <b>fcc</b> ומסתדר ל-<b>L1₂</b>: זהב בפינות, נחושת במרכזי הפאות. גררו את הסריג כדי לסובב אותו.</p>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
-    ${showme('פליז β (bcc, x=½)', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', autorun: true })}
-    ${showme('Cu₃Au (fcc, x=¼)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.8, init: 'random', autorun: true })}
-    ${showme('CuAu (fcc, x=½)', { lattice: 'fcc', L: 8, xA: 0.5, Tr: 0.8, init: 'random', autorun: true })}
+    ${showme('פליז β <bdi>(bcc, x=½)</bdi>', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', autorun: true, task: "גררו את הקובייה כדי לסובב. בחרו 'תחומים' ו'רק המיעוט' כדי לראות את הסדר מבפנים." })}
+    ${showme('<bdi>Cu₃Au (fcc, x=¼)</bdi>', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.8, init: 'ordered', autorun: true, task: 'זה המבנה המסודר L1₂. לחצו ↺ אקראי: הסדר נבנה מחדש בכמה תחומים, ולכן ψ נשאר נמוך אף שהאנרגיה כמעט מושלמת (ראו את הטיפ למטה).' })}
+    ${showme('<bdi>CuAu (fcc, x=½)</bdi>', { lattice: 'fcc', L: 8, xA: 0.5, Tr: 0.8, init: 'ordered', autorun: true, task: 'זה המבנה המסודר L1₀: שכבות של Cu ו-Au לסירוגין. לחצו ↺ אקראי כדי לראות תחומים של שכבות בכיוונים שונים.' })}
   </div>
   <div class="labslot"></div>
   <div class="grid2">
@@ -384,7 +386,8 @@ const CHAPTERS = [
       <p>4 תתי-סריג, 4 וריאנטים. ב-fcc שלושה שכנים יוצרים משולש – אי אפשר שכולם יהיו "שונים" ⇒ <b>תסכול</b>.</p>
       <p class="cap">T<sub>c</sub> במודל: ‎≈1.81 J (ספרות; המחקר שלנו מראה קפיצה סביב 1.82–1.86). ניסוי: ‎~663 K.</p></div>
   </div>
-  <div class="callout"><b>טיפ:</b> עברו לצביעת "תחומים" ו"רק המיעוט". כל צבע = וריאנט אחר של הסדר. אחרי קירור מהיר רואים כמה תחומים שנפגשים ב<b>גבולות אנטי-פאזה</b> – בדיוק מה שרואים במיקרוסקופ אלקטרונים ב-Cu₃Au.</div>
+  <div class="callout"><b>טיפ:</b> עברו לצביעת "תחומים" ו"רק המיעוט". כל צבע = וריאנט אחר של הסדר. אחרי קירור מהיר רואים כמה תחומים שנפגשים ב<b>גבולות אנטי-פאזה</b> – בדיוק מה שרואים במיקרוסקופ אלקטרונים ב-Cu₃Au.
+    <br><b>למה ψ נמוך אחרי התחלה אקראית ב-fcc?</b> כל תחום מסודר בפני עצמו, אבל בווריאנט אחר, ו-ψ מתמצע על כל הסריג. במודל שכנים-ראשונים הגבולות בין התחומים כמעט "חינמיים", ולכן הם לא נעלמים. האנרגיה (ולא ψ) מראה שהסגסוגת כמעט מסודרת לגמרי.</div>
   ${modelBox(['מבנה B2 ו-L1₂ נכון מתוך J בלבד', 'תסכול ב-fcc ותחומים אנטי-פאזה'],
      ['CuAu האמיתי מתעוות לטטרגונלי – הסריג כאן קשיח', 'אנרגיית גבולות אנטי-פאזה תלויה בשכנים שניים (J₂)', 'T בקלווין רק בכיול: נקודה ניסויית אחת למבנה'])}`,
   setup() {} },
@@ -399,11 +402,11 @@ const CHAPTERS = [
   ${heroHTML('שני סוגי המעבר על גרף אחד')}
   <table class="t">
     <tr><th></th><th>מסדר ראשון – "חד" <span class="pill sharp">Cu₃Au</span></th><th>רציף – "חלק" <span class="pill smooth">CuZn</span></th></tr>
-    <tr><td>פרמטר סדר ψ(T)</td><td><b>קופץ</b> מ-‎~0.7 לאפס</td><td>יורד <b>ברציפות</b> לאפס</td></tr>
-    <tr><td>אנרגיה E(T)</td><td><b>קופצת</b> ⇒ חום כמוס L = T<sub>c</sub>ΔS</td><td>רציפה (רק השיפוע מתבדר)</td></tr>
+    <tr><td>פרמטר סדר <span class="ltr">ψ(T)</span></td><td><b>קופץ</b> מ-‎~0.7 לאפס</td><td>יורד <b>ברציפות</b> לאפס</td></tr>
+    <tr><td>אנרגיה <span class="ltr">E(T)</span></td><td><b>קופצת</b> ⇒ חום כמוס <span class="ltr">L = T<sub>c</sub>ΔS</span></td><td>רציפה (רק השיפוע מתבדר)</td></tr>
     <tr><td>חימום מול קירור</td><td><b>היסטרזיס</b>: קירור-על וחימום-על</td><td>אותה עקומה</td></tr>
     <tr><td>היסטוגרמת אנרגיה ב-T<sub>c</sub></td><td><b>שתי פסגות</b> (דו-קיום)</td><td>פסגה אחת רחבה</td></tr>
-    <tr><td>אורך קורלציה ξ</td><td>סופי</td><td>מתבדר: ξ ∝ |T−T<sub>c</sub>|<sup>−ν</sup></td></tr>
+    <tr><td>אורך קורלציה ξ</td><td>סופי</td><td>מתבדר: <span class="ltr">ξ ∝ |T−T<sub>c</sub>|<sup>−ν</sup></span></td></tr>
     <tr><td>איך המעבר קורה</td><td>ניקלואציה: גרעין של הפאזה החדשה צומח</td><td>כל המערכת משתנה יחד; תנודות בכל הגדלים</td></tr>
   </table>
   <h2>עדות 1: פרמטר הסדר <span class="pill data">GPU</span></h2>
@@ -589,7 +592,7 @@ const CHAPTERS = [
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap" >
     <div class="seg mfsel"><button data-v="bcc" class="on">bcc (פליז β)</button><button data-v="fcc">fcc (Cu₃Au)</button><button data-v="square">ריבועי 2D</button></div>
   </div>
-  <div class="charts" style="margin-top:10px"><div class="chartbox tall"><canvas class="m1"></canvas></div><div class="card mftext"></div></div>
+  <div class="charts" style="margin-top:10px"><div><div class="chartbox tall"><canvas class="m1"></canvas></div><div class="hero-keys mfkey"></div></div><div class="card mftext"></div></div>
   <table class="t"><tr><th>מערכת</th><th>T<sub>c</sub> שדה ממוצע</th><th>T<sub>c</sub> מונטה קרלו / מדויק</th><th>הגזמה</th><th>סוג (שדה ממוצע)</th><th>סוג (אמיתי)</th></tr>
     <tr><td>ריבועי 2D</td><td class="num">4.00</td><td class="num">2.269</td><td class="num">+76%</td><td>רציף</td><td>רציף <span class="ok">✓</span></td></tr>
     <tr><td>bcc (CuZn)</td><td class="num">8.00</td><td class="num">6.354</td><td class="num">+26%</td><td>רציף</td><td>רציף <span class="ok">✓</span></td></tr>
@@ -618,11 +621,19 @@ const CHAPTERS = [
     };
     const show = k => {
       const s = SYS[k], Ts = [...Array(200).keys()].map(i => 0.3 * s.Tc + i / 199 * (1.15 * s.Tbw - 0.3 * s.Tc));
-      const ser = [{ name: 'Bragg–Williams (שדה ממוצע)', x: Ts, y: Theory.bwCurve(Ts, s.n, s.z, s.x).map(b => b.psi), color: cm, dash: [6, 4], width: 2.2 }];
-      if (s.exact) ser.push({ name: 'מדויק (אונסאגר/יאנג)', x: Ts, y: Ts.map(Theory.yang), color: c2, width: 1.8 });
-      if (s.data) { const r = s.data[Object.keys(s.data).pop()]; ser.push({ name: `מונטה קרלו GPU (L=${r.L})`, x: r.T, y: r.psi, color: c0, points: true, line: false }); }
-      c.set(ser, { vlines: [{ x: s.Tc, label: 'Tc (MC)' }, { x: s.Tbw, label: 'Tc (BW)' }], legend: 'bl' });
-      root.querySelector('.mftext').innerHTML = `<p>${s.txt}</p><p class="cap">נקודות: נתוני GPU בטווח הצר שנמדד סביב T<sub>c</sub>. קו מקווקו: פתרון נומרי של Bragg–Williams (מזעור F = E − TS על פני ריכוזי תתי-הסריג).</p>`;
+      const ser = [{ name: 'שדה ממוצע (BW)', x: Ts, y: Theory.bwCurve(Ts, s.n, s.z, s.x).map(b => b.psi), color: cm, dash: [6, 4], width: 2.2 }];
+      if (s.exact) ser.push({ name: 'מדויק (אונסאגר)', x: Ts, y: Ts.map(Theory.yang), color: c2, width: 1.8 });
+      // prefer the wide-range scan (whole temperature axis); otherwise the narrow window around Tc
+      const W = D.wide || {}, wide = k === 'bcc' ? W.bcc : k === 'fcc' ? W.fcc_heat : null;
+      // square: the short L=96 run is not equilibrated near Tc (see "under the hood"); use the long run or L=48
+      const sq = k === 'square' && ((D.square_long && D.square_long.heat) || (D.square && D.square['48']));
+      const r = wide || sq || (s.data && s.data[Object.keys(s.data).pop()]);
+      if (r) ser.push({ name: 'מונטה קרלו', x: r.T, y: r.psi, color: c0, points: true, line: false });
+      c.set(ser, { vlines: [{ x: s.Tc, label: 'Tc (MC)' }, { x: s.Tbw, label: 'Tc (BW)' }], legend: 'none' });
+      // legend below the chart: no corner of this plot is free of data
+      const key = root.querySelector('.mfkey');
+      if (key) key.innerHTML = ser.filter(x => x.name).map(x => `<span><i style="background:${x.color}${x.dash ? ';height:2px' : ''}"></i>${x.name}</span>`).join('');
+      root.querySelector('.mftext').innerHTML = `<p>${s.txt}</p><p class="cap">נקודות: נתוני GPU ${wide ? 'על כל טווח הטמפרטורות' : 'בטווח הצר שנמדד סביב T<sub>c</sub>'}. קו מקווקו: פתרון נומרי של Bragg–Williams (מזעור F = E − TS על פני ריכוזי תתי-הסריג).</p>`;
       lab.load({ ...s.lab, Tr: 1.0, autorun: false }); lab.clickSeg('tab', 'scan');
     };
     root.querySelector('.mfsel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -668,7 +679,7 @@ const CHAPTERS = [
   html: () => `
   <div class="kicker">פרק 9 · מימד הזמן</div>
   <h1>מה קורה כשמקררים מהר?</h1>
-  <p class="lead">תרמודינמיקה אומרת <b>מה</b> המצב הסופי; קינטיקה אומרת <b>כמה זמן</b> לוקח להגיע אליו. לחצו "⚡ הקפאה מהירה" וצפו בסדר נוצר בהרבה מקומות בבת אחת.</p>
+  <p class="lead">תרמודינמיקה אומרת <b>מה</b> המצב הסופי; קינטיקה אומרת <b>כמה זמן</b> לוקח להגיע אליו. לחצו "⚡ הקפאה" וצפו בסדר נוצר בהרבה מקומות בבת אחת.</p>
   <div class="labslot"></div>
   <div class="grid2">
     <div class="card"><h3 style="margin-top:0">תחומים אנטי-פאזה</h3>
@@ -740,6 +751,8 @@ const CHAPTERS = [
       const h = D.square_long.heat, c = D.square_long.cool;
       const k = h.T.reduce((b, t, i) => Math.abs(t - 2.25) < Math.abs(h.T[b] - 2.25) ? i : b, 0);
       root.querySelector('.sqfix').innerHTML = `<b>תוצאה:</b> ב-T=${h.T[k].toFixed(3)} חימום ψ=${h.psi[k].toFixed(3)}, קירור ψ=${c.psi[k].toFixed(3)}, מדויק ${Theory.yang(h.T[k]).toFixed(3)}.`;
+    } else {
+      root.querySelector('.sqfix').innerHTML = 'עד שהריצה הארוכה תושלם, הכלי משתמש בהשוואות לאונסאגר רק בסריג 48×48, שמתאים לפתרון המדויק.';
     }
   } },
 

@@ -233,6 +233,8 @@ function ENGINE_WORKER() {
         if ('T' in m) T = m.T; if ('J1' in m) { J1 = m.J1; } if ('J2' in m) J2 = m.J2;
         if ('local' in m) local = m.local; if ('speed' in m) speed = m.speed;
         if ('ramp' in m) ramp = m.ramp;
+        if ('Tlo' in m) Tmin = m.Tlo; if ('Thi' in m) Tmax = m.Thi;
+        if ('T' in m && scan) { scan = null; postMessage({ type: 'scanCancelled' }); }
         send(false); break;
       case 'randomize': randomConfig(); recompute(); history = []; histE = []; send(true); break;
       case 'order': orderedConfig(); recompute(); history = []; histE = []; send(true); break;
@@ -254,6 +256,7 @@ class Engine {
     const src = '(' + ENGINE_WORKER.toString() + ')()';
     this.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
     this.w.onmessage = e => onMsg(e.data);
+    this.w.onerror = e => console.error('simulation worker error:', e.message, 'line', e.lineno);
   }
   send(cmd, extra = {}) { this.w.postMessage({ cmd, ...extra }); }
   init(p) { this.send('init', { p }); }

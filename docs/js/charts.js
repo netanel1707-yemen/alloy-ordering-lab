@@ -36,8 +36,11 @@ class Chart {
   }
 
   ticks(a, b, n = 5) {
-    const span = b - a, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
-    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || 10 * mag;
+    // largest "nice" step that still gives at least 3 ticks (and not many more than n)
+    const span = b - a, mag = 10 ** Math.floor(Math.log10(span / n));
+    const count = s => Math.floor(b / s + 1e-9) - Math.ceil(a / s - 1e-9) + 1;
+    const cands = [10, 5, 2.5, 2, 1, 0.5, 0.25, 0.2, 0.1].map(m => m * mag);
+    const step = cands.find(s => count(s) >= Math.min(3, n) && count(s) <= n + 1) || cands[cands.length - 1];
     const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(10));
     return out;
   }
@@ -73,8 +76,11 @@ class Chart {
     for (const r of this.extra.regions || []) {
       const xa = X(Math.max(r.x0, x0)), xb = X(Math.min(r.x1, x1));
       g.fillStyle = r.color; g.globalAlpha = r.alpha || 0.10; g.fillRect(xa, m.t, xb - xa, ph); g.globalAlpha = 1;
-      if (r.label) { g.fillStyle = r.ink || muted; g.font = '600 13px ' + this.css('--font'); g.direction = 'rtl'; g.textAlign = 'center';
-        g.fillText(r.label, (xa + xb) / 2, m.t + ph - 10); g.direction = 'ltr'; g.font = font; }
+      if (r.label) {   // label in the middle of the band; fall back to a short label, or none, if it does not fit
+        g.font = '600 12.5px ' + this.css('--font'); g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = r.ink || muted;
+        const w = xb - xa - 10, txt = [r.label, r.short].find(t => t && g.measureText(t).width <= w);
+        if (txt) { g.globalAlpha = 0.75; g.fillText(txt, (xa + xb) / 2, m.t + ph * (r.y ?? 0.5)); g.globalAlpha = 1; }
+        g.direction = 'ltr'; g.font = font; }
     }
     // vertical markers
     for (const v of this.extra.vlines || []) {
@@ -123,7 +129,7 @@ class Chart {
 
     // legend (RTL: marker on the right, text right-aligned to its left)
     const named = this.series.filter(s => s.name);
-    if (named.length) {
+    if (named.length && (this.extra.legend || this.opt.legend) !== 'none') {
       g.font = font; g.direction = 'rtl'; g.textAlign = 'right';
       const lw = Math.max(...named.map(s => g.measureText(s.name).width)) + 40;
       const pos = this.extra.legend || this.opt.legend || 'tr';

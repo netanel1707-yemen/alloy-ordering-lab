@@ -14,6 +14,8 @@ function tcRef(lattice, x) {
   if (lattice === 'triangular' && near(x, 1 / 3)) return { Tc: 1.37, src: 'המדידה שלנו (L=48), בקירוב' };
   return null;
 }
+// The reference values above are for the pure nearest-neighbour model with J1 = 1 (T in units of J1).
+function tcRefFor(p) { return (p.J2 === 0 && p.J1 > 0) ? tcRef(p.lattice, p.xA) : null; }
 
 // Kelvin calibration (one experimental point per structure): only to give a feeling of scale.
 function kelvin(lattice, x) {
@@ -187,13 +189,16 @@ class Lab {
     Object.assign(this.p, rest);
     const tc = this.tc();
     if (Tr !== undefined) this.p.T = Tr * tc;
-    this.pause();
+    this.pause(); this.mps = null; this._pt = null;      // speed differs between lattices
     this.engine.init({ ...this.p });
     this.fillSelects(); this.resetSeries(); this.scanPts = [];
     this.updateTSlider();
   }
 
-  tc() { const r = tcRef(this.p.lattice, this.p.xA); if (r) return r.Tc; const L = Theory.LATTICES[this.p.lattice]; return 0.7 * L.z * 0.5; }
+  // Tc scales with |J1| (T is measured in units of the bond energy); for J1 ≈ 0 use the J1 = 1 scale
+  tc() { const r = tcRef(this.p.lattice, this.p.xA), L = Theory.LATTICES[this.p.lattice];
+    const base = r ? r.Tc : 0.7 * L.z * 0.5, j = Math.abs(this.p.J1);
+    return base * (j > 0.02 ? j : 1); }
   tMax() { return 2.2 * this.tc(); }
   sliderT() { return 0.02 * this.tc() + (+this.q('.sT').value / 1000) * (this.tMax() - 0.02 * this.tc()); }
   updateTSlider() {
@@ -202,19 +207,25 @@ class Lab {
     this.q('.oT').textContent = this.p.T.toFixed(3);
     const fc = (this.tc() - tmin) / (this.tMax() - tmin);
     const m = this.q('.tcmark'); m.style.left = (fc * 100) + '%';
-    m.style.display = tcRef(this.p.lattice, this.p.xA) ? '' : 'none';
+    m.style.display = tcRefFor(this.p) ? '' : 'none';
   }
   setT(T, moveSlider) {
+    if (this.scanning) this.scanEnd('הסריקה בוטלה (שיניתם טמפרטורה)');
     this.p.T = T; this.engine.send('set', { T, ramp: 0 }); this.ehist = [];
     if (moveSlider) this.updateTSlider(); else this.q('.oT').textContent = T.toFixed(3);
   }
   ramp(dir) {
     // full sweep of the range in ~ 1500 MCS
-    const rate = dir * 1.6 * this.tc() / 1500;
-    this.engine.send('set', { ramp: rate }); this.run();
+    // the ramp stops at the ends of the temperature slider
+    if (this.scanning) this.scanEnd('הסריקה בוטלה');
+    // a full sweep of the slider takes ~25 s on screen, and never fewer than 4000 MCS (quasi-static)
+    const mcs = Math.max(4000, 25 * (this.mps || 1000));
+    const rate = dir * (this.tMax() - 0.02 * this.tc()) / mcs;
+    this.engine.send('set', { ramp: rate, Tlo: 0.02 * this.tc(), Thi: this.tMax() }); this.run();
   }
   run() { this.running = true; this.engine.send('run'); this.ui(); }
-  pause() { this.running = false; this.engine.send('pause'); this.ui(); }
+  pause() { this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
+  scanEnd(msg) { this.scanning = false; this.q('.scanstat').textContent = msg; }
   ui() {
     const b = this.q('.bplay'); b.textContent = this.running ? '⏸ השהה' : '▶ הפעל';
     const l = this.q('.live'); l.textContent = this.running ? '● חי' : '⏸ מושהה'; l.classList.toggle('off', !this.running);
@@ -238,7 +249,7 @@ class Lab {
     this.scanPts = []; this.scanDir = dir;
     if (dir === 'cool') this.engine.send('randomize');
     this.engine.send('scan', { Ts, neq, nmeas, start: dir === 'heat' ? 'ordered' : 'random' });
-    this.running = true; this.ui();
+    this.running = true; this.scanning = true; this.ui();
     this.q('.scanstat').textContent = 'סורק… כל נקודה: שיווי משקל ואז מדידה';
   }
 
@@ -252,14 +263,19 @@ class Lab {
       return;
     }
     if (m.type === 'state') {
+      // measured simulation speed (MCS per second), used to pace the slow heating / cooling
+      const now = performance.now();
+      if (m.running && this._pt && m.t > this._pt.t) {
+        const v = (m.t - this._pt.t) / ((now - this._pt.at) / 1000); this.mps = this.mps ? 0.9 * this.mps + 0.1 * v : v; }
+      this._pt = { t: m.t, at: now };
       this.st = m; this.p.T = m.T;
-      const tc = this.tc(), k = kelvin(this.p.lattice, this.p.xA);
+      const tc = this.tc(), k = (this.p.J1 === 1 && this.p.J2 === 0) ? kelvin(this.p.lattice, this.p.xA) : null;
       const f = (v, d = 3) => (v === undefined ? '–' : v.toFixed(d));
-      this.q('.rT').textContent = 'T = ' + f(m.T) + ' J'; this.q('.rTr').textContent = f(m.T / tc, 2);
+      this.q('.rT').textContent = 'T = ' + f(m.T) + ' J'; this.q('.rTr').textContent = Math.abs(this.p.J1) > 0.02 ? f(m.T / tc, 2) : '–';
       this.q('.barfill').style.width = Math.max(0, Math.min(1, m.psi)) * 100 + '%';
       this.q('.rt').textContent = m.t.toLocaleString('en');
       this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
-      this.q('.kel').textContent = k ? ` · ≈ ${Math.round(m.T * k.K)} K ב-${k.name}` : '';
+      this.q('.kel').innerHTML = k ? ` · <span class="ltr">${k.name} ≈ ${Math.round(m.T * k.K)} K</span>` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       if (m.spins) { this.spins = m.spins; this.draw(); }
       (this.listeners || []).forEach(f => f(m, this));
@@ -271,10 +287,13 @@ class Lab {
       return;
     }
     if (m.type === 'scan') {
+      if (!this.scanning) return;          // a result that was already on its way when the scan was cancelled
       this.scanPts = m.points;
+      if (m.done) this.scanning = false;
       this.q('.scanstat').textContent = m.done ? 'הסריקה הסתיימה ✓' : `נקודה ${m.points.length} מתוך 16…`;
       this.drawCharts(); return;
     }
+    if (m.type === 'scanCancelled') { this.scanning = false; return; }
     if (m.type === 'stopped') { this.running = false; this.ui(); }
   }
 
@@ -284,10 +303,10 @@ class Lab {
   drawCharts() {
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     const acc = css('--accent'), A = css('--A'), muted = css('--muted'), bad = css('--bad'), good = css('--good');
-    const tc = this.tc(), ref = tcRef(this.p.lattice, this.p.xA), cap = this.q('.chcap');
+    const tc = this.tc(), ref = tcRefFor(this.p), cap = this.q('.chcap');
     if (this.tab === 'time') {
       const S = this.series, t = S.map(r => r[0]);
-      this.ch1.opt = { x: 'זמן (MCS)', y: 'ψ , α₁', yr: [-1, 1] };
+      this.ch1.opt = { x: 'זמן (MCS)', y: 'ψ , α₁', yr: [-1.05, 1.55] };     // head-room above ψ = 1 for the legend
       this.ch1.set([{ name: 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: acc },
         { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: A }]);
       this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
@@ -298,10 +317,13 @@ class Lab {
       const L = Theory.LATTICES[this.p.lattice];
       const Tf = [...Array(120).keys()].map(k => 0.5 * tc + k / 119 * 1.2 * tc);
       const ser1 = [{ name: 'מונטה קרלו (חי)', x: T, y: P.map(p => p.psi), color: acc, points: true, line: false }];
-      const bwTs = [...Array(140).keys()].map(k => 0.5 * tc + k / 139 * (Math.max(1.6 * tc, 1.15 * L.z * 0.5 * 1.0) - 0.5 * tc));
-      const bw = Theory.bwCurve(bwTs, L.n, L.z, this.p.xA);
-      ser1.push({ name: 'שדה ממוצע (Bragg–Williams)', x: bwTs, y: bw.map(b => b.psi), color: muted, dash: [6, 4] });
-      if (this.p.lattice === 'square' && Math.abs(this.p.xA - 0.5) < 0.01)
+      if (this.p.J1 > 0.02 && this.p.J2 === 0) {      // Bragg–Williams of the same model (ordering, nearest neighbours)
+        const jj = this.p.J1;
+        const bwTs = [...Array(140).keys()].map(k => 0.5 * tc + k / 139 * (Math.max(1.6 * tc, 1.15 * L.z * 0.5 * jj) - 0.5 * tc));
+        const bw = Theory.bwCurve(bwTs.map(t => t / jj), L.n, L.z, this.p.xA);
+        ser1.push({ name: 'שדה ממוצע (Bragg–Williams)', x: bwTs, y: bw.map(b => b.psi), color: muted, dash: [6, 4] });
+      }
+      if (ref && this.p.lattice === 'square' && Math.abs(this.p.xA - 0.5) < 0.01)
         ser1.push({ name: 'מדויק (אונסאגר/יאנג)', x: Tf, y: Tf.map(Theory.yang), color: bad, width: 1.5 });
       this.ch1.opt = { x: 'T / J', y: 'ψ', yr: [0, 1.02] };
       this.ch1.set(ser1, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: 'bl' });

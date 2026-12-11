@@ -1,7 +1,7 @@
 /* Router: builds the table of contents, renders a chapter, mounts the shared live lab. */
 (() => {
   const toc = document.getElementById('toc'), main = document.getElementById('main');
-  const lab = new Lab();
+  const lab = new Lab(); window.__lab = lab;   // exposed for debugging from the console
   let current = null;
 
   let lastGroup = null;
@@ -41,7 +41,11 @@
   };
   document.getElementById('present').onclick = () => document.body.classList.toggle('present');
   document.addEventListener('keydown', e => {
-    if (e.target.matches('input,select,textarea')) return;
+    // keys typed into a control (or Space on a focused button) belong to that control
+    const t = e.target.closest ? e.target : document.body;
+    if (t.closest('select,textarea,[contenteditable]') || (t.closest('input') && t.type !== 'range')) return;
+    if (t.closest('input[type=range]')) return;                                                  // arrows / PageUp / PageDown move the slider
+    if (e.key === ' ' && t.closest('button,summary')) return;                                     // Space clicks the focused button
     const i = CHAPTERS.indexOf(current);
     if (e.key === 'PageDown' || (e.key === 'ArrowLeft' && e.altKey)) location.hash = CHAPTERS[Math.min(i + 1, CHAPTERS.length - 1)].id;
     if (e.key === 'PageUp' || (e.key === 'ArrowRight' && e.altKey)) location.hash = CHAPTERS[Math.max(i - 1, 0)].id;
