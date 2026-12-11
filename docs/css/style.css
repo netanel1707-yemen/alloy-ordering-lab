@@ -87,7 +87,7 @@ main { padding: 28px clamp(16px, 3vw, 44px) 80px; max-width: 1320px; width: 100%
 
 /* ------------------------------------------------------------------ chapter */
 .chapter { animation: fade .35s ease; }
-@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { transform: translateY(6px); } to { transform: none; } }
 .kicker { color: var(--accent); font-size: 13px; font-weight: 500; letter-spacing: .03em; }
 .chapter h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.25; margin: 4px 0 8px; font-weight: 600; }
 .lead { font-size: 1.12em; color: var(--ink2); max-width: 900px; margin: 0 0 22px; }
@@ -245,3 +245,14 @@ details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
 .task { background: color-mix(in srgb, var(--A) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--A) 40%, var(--line)); border-radius: 11px; padding: 9px 13px; font-size: 14.5px; }
 .task b { color: color-mix(in srgb, var(--A) 70%, var(--ink)); }
 .ctl label { font-size: 13.5px; color: var(--ink2); }
+
+/* ---- the phase-transition graph ---- */
+.hero { margin: 18px 0 8px; }
+.hero-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.hero h2 { margin: 0 0 8px; }
+.hero-now { font-size: 13.5px; color: var(--muted); }
+.hero-now b { color: var(--good); font-weight: 500; }
+.hero .chartbox.tall { height: 330px; }
+.hero-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font-size: 13.5px; color: var(--ink2); }
+.hero-keys i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
+.hero-keys i.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); }

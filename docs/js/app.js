@@ -13,7 +13,7 @@
   function show(id) {
     const i = Math.max(0, CHAPTERS.findIndex(c => c.id === id)), ch = CHAPTERS[i];
     if (current && current.leave) current.leave(lab);
-    current = ch;
+    current = ch; lab.unlistenAll();
     toc.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.id === ch.id));
     const prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
     main.innerHTML = `<section class="chapter">${ch.html()}

@@ -9,14 +9,14 @@ cd "$(dirname "$0")"; mkdir -p data logs
 run() { echo ">>> $*"; "$PY" alloy_scan.py "$@" 2>&1 | grep -v Warning > "logs/${@: -1}.log"; echo "    saved ${@: -1}"; }
 
 fss() {
-  for L in 8 12 16 20 24; do
-    neq=$(( 1500 + 150 * L ))
+  for L in 8 12 16 20; do
+    neq=$(( 1000 + 100 * L ))
     run bcc $L 0.5 1 6.30 6.40 11 heat 256 $neq 150 4 fss_bcc_L$L
   done
 }
 first() {
-  for L in 8 12 16 20; do
-    run fcc $L 0.25 1 1.78 1.90 13 indep 256 4000 100 6 first_fcc_L$L
+  for L in 8 12 16; do
+    run fcc $L 0.25 1 1.78 1.90 13 indep 256 2500 100 6 first_fcc_L$L
   done
 }
 pd() {

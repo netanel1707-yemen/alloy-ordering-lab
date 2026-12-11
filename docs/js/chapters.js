@@ -29,6 +29,144 @@ function modelBox(yes, no) {
 }
 const showme = (label, preset) => `<button class="btn small showme" data-preset='${JSON.stringify(preset)}'>▶ הראה לי: ${label}</button>`;
 
+
+// ---------------------------------------------------------------- the phase-transition graph
+// ψ versus T/Tc: one smooth (continuous) and one sharp (first-order) transition, shaded phases,
+// plus a live dot that follows the running simulation.
+function heroHTML(title = 'הגרף של מעבר הפאזה') {
+  return `<div class="hero card">
+    <div class="hero-head"><h2>${title}</h2>
+      <span class="hero-now">הסימולציה עכשיו: <b class="hnow">–</b></span></div>
+    <div class="charts"><div class="chartbox tall"><canvas class="hero1"></canvas></div><div class="chartbox tall"><canvas class="hero2"></canvas></div></div>
+    <div class="hero-keys">
+      <span><i style="background:var(--B)"></i><b>מעבר רציף ("חלק")</b> – הסדר דועך בהדרגה עד אפס ב-T<sub>c</sub> (פליז β)</span>
+      <span><i style="background:var(--bad)"></i><b>מעבר מסדר ראשון ("חד")</b> – הסדר קופץ לאפס בבת אחת (Cu₃Au)</span>
+      <span><i class="dot"></i><b>הנקודה הירוקה</b> = המצב של הסימולציה החיה כרגע</span>
+    </div></div>`;
+}
+function heroSetup(root, lab) {
+  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--B');
+  const regions = [{ x0: 0, x1: 1, color: css('--A'), alpha: .09, label: 'פאזה מסודרת (ψ > 0)' },
+                   { x0: 1, x1: 2.2, color: B, alpha: .06, label: 'פאזה מופרעת (ψ = 0)' }];
+  const W = D.wide || {};
+  const base = [];
+  if (W.bcc) base.push({ name: 'רציף: פליז β (bcc)', x: W.bcc.T.map(t => t / 6.3544), y: W.bcc.psi, color: B, width: 2.5, points: true });
+  else if (D.bcc) { const s = D.bcc['16'] || Object.values(D.bcc).pop(); base.push({ name: 'רציף: פליז β (bcc)', x: s.T.map(t => t / 6.3544), y: s.psi, color: B, width: 2.5, points: true }); }
+  const F = W.fcc_heat || (D.fcc_heat && (D.fcc_heat['12'] || Object.values(D.fcc_heat).pop()));
+  if (F) base.push({ name: 'חד: Cu₃Au (fcc)', x: F.T.map(t => t / 1.81), y: F.psi, color: c2, width: 2.5, points: true });
+  const ch1 = new Chart(root.querySelector('.hero1'), { x: 'T / Tc', y: 'ψ  (פרמטר סדר)', xr: [0, 2], yr: [0, 1.05], title: 'פרמטר הסדר: כמה מסודרת הסגסוגת' });
+  const cC = [], nrm = a => { const m = Math.max(...a); return a.map(v => v / m); };
+  const Cb = W.bcc || (D.bcc && (D.bcc['16'] || Object.values(D.bcc).pop()));
+  if (Cb) cC.push({ name: 'רציף: פליז β', x: Cb.T.map(t => t / 6.3544), y: nrm(Cb.C), color: B, width: 2.5, points: true });
+  if (F) cC.push({ name: 'חד: Cu₃Au', x: F.T.map(t => t / 1.81), y: nrm(F.C), color: c2, width: 2.5, points: true });
+  const ch2 = new Chart(root.querySelector('.hero2'), { x: 'T / Tc', y: 'C / C_max', xr: [0, 2], yr: [0, 1.08], title: 'חום סגולי (מנורמל לשיא): השיא מסמן את המעבר' });
+  ch2.set(cC, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'tl' });
+  const draw = (m) => {
+    const ser = base.slice();
+    if (m) ser.push({ x: [m.T / lab.tc()], y: [m.psi], color: c3, points: true, line: false, r: 8 });
+    ch1.set(ser, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
+  };
+  draw(null);
+  let last = 0;
+  lab.listen(m => { const now = performance.now(); if (now - last < 150) return; last = now;
+    if (!root.isConnected) return; draw(m);
+    root.querySelector('.hnow').textContent = `T/Tc = ${(m.T / lab.tc()).toFixed(2)},  ψ = ${m.psi.toFixed(2)} — ${m.T < lab.tc() ? 'מתחת למעבר' : 'מעל המעבר'}`; });
+}
+
+// ---------------------------------------------------------------- zoom into the transition region
+function zoomHTML() {
+  return `<div class="zoom card">
+    <div class="hero-head"><h2>זום לקרבת המעבר <span class="pill data">GPU</span></h2>
+      <div class="seg zsel"><button data-v="bcc" class="on">פליז β – רציף</button><button data-v="fcc">Cu₃Au – חד</button></div></div>
+    <p class="cap zsrc"></p>
+    <div class="charts">
+      <div class="chartbox tall"><canvas class="z1"></canvas></div>
+      <div class="chartbox tall"><canvas class="z2"></canvas></div>
+      <div class="chartbox tall"><canvas class="z3"></canvas></div>
+      <div class="chartbox tall"><canvas class="z4"></canvas></div>
+    </div>
+    <div class="zread grid2" style="margin-top:12px"></div>
+  </div>`;
+}
+function zoomSetup(root) {
+  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--B');
+  const H = D.hi || {};
+  const pick = (hi, fb) => hi || fb;
+  const SYS = {
+    bcc: { Tc: 6.3544, heat: pick(H.bcc, D.bcc && (D.bcc['16'] || Object.values(D.bcc).pop())), cool: null, name: 'פליז β (bcc)' },
+    fcc: { Tc: 1.81, heat: pick(H.fcc_heat, D.fcc_heat && D.fcc_heat['12']), cool: pick(H.fcc_cool, D.fcc_cool && D.fcc_cool['12']), name: 'Cu₃Au (fcc)' },
+  };
+  const ch = ['.z1', '.z2', '.z3', '.z4'].map(q => new Chart(root.querySelector(q), {}));
+  const argmaxA = a => a.reduce((b, v, i) => v > a[b] ? i : b, 0);
+  const show = k => {
+    const S = SYS[k], h = S.heat, c = S.cool; if (!h) { root.querySelector('.zread').innerHTML = '<p class="cap">נתונים בריצה.</p>'; return; }
+    const t = h.T.map(T => T / S.Tc), vl = [{ x: 1, label: 'Tc' }];
+    root.querySelector('.zsrc').textContent = `${S.name}, סריג של ${h.N.toLocaleString('en')} אטומים, ${h.replicas} רפליקות בלתי תלויות × ${h.samples} מדידות בכל טמפרטורה. הפס הצבעוני = אי-ודאות סטטיסטית (±1σ).`;
+    const reg = [{ x0: 0, x1: 1, color: css('--A'), alpha: .07 }, { x0: 1, x1: 3, color: B, alpha: .05 }];
+    // 1: order parameter (+ hysteresis loop)
+    const s1 = [];
+    if (c) s1.push({ x: t, y: h.psi, y2: c.psi, color: c2, alpha: .14 });
+    s1.push({ name: c ? 'חימום ↑' : 'ψ', x: t, y: h.psi, err: h.psi_err, color: c ? c2 : B, points: true });
+    if (c) s1.push({ name: 'קירור ↓', x: t, y: c.psi, err: c.psi_err, color: c0, points: true });
+    ch[0].opt = { x: 'T / Tc', y: 'ψ', yr: [0, 1.02], title: 'פרמטר הסדר' };
+    ch[0].set(s1, { regions: reg, vlines: vl, legend: 'bl' });
+    // 2: energy (+ loop)
+    const s2 = [];
+    if (c) s2.push({ x: t, y: h.e, y2: c.e, color: c2, alpha: .14 });
+    s2.push({ name: c ? 'חימום ↑' : 'e', x: t, y: h.e, err: h.e_err, color: c ? c2 : B, points: true });
+    if (c) s2.push({ name: 'קירור ↓', x: t, y: c.e, err: c.e_err, color: c0, points: true });
+    ch[1].opt = { x: 'T / Tc', y: 'e / J', title: 'אנרגיה לאתר' };
+    ch[1].set(s2, { regions: reg, vlines: vl, legend: 'tl' });
+    // 3: specific heat = energy fluctuations
+    const s3 = [{ name: c ? 'חימום ↑' : 'C', x: t, y: h.C, err: h.C_err, color: c ? c2 : B, points: true }];
+    if (c) s3.push({ name: 'קירור ↓', x: t, y: c.C, err: c.C_err, color: c0, points: true });
+    ch[2].opt = { x: 'T / Tc', y: 'C / k_B', title: 'חום סגולי = תנודות האנרגיה' };
+    ch[2].set(s3, { regions: reg, vlines: vl, legend: 'tl' });
+    // 4: susceptibility = order-parameter fluctuations
+    const s4 = [{ name: c ? 'חימום ↑' : 'χ', x: t, y: h.chi, err: h.chi_err, color: c ? c2 : B, points: true }];
+    if (c) s4.push({ name: 'קירור ↓', x: t, y: c.chi, err: c.chi_err, color: c0, points: true });
+    ch[3].opt = { x: 'T / Tc', y: 'χ', title: 'סוספטיביליות = תנודות הסדר' };
+    ch[3].set(s4, { regions: reg, vlines: vl, legend: 'tl' });
+
+    // ---- "what do we see" – numbers taken from the data shown
+    const kC = argmaxA(h.C), kX = argmaxA(h.chi);
+    let html;
+    if (!c) {
+      const sdMax = Math.max(...h.psi_sd), sdFar = h.psi_sd[0];
+      html = `<div class="callout"><b>מה רואים – מעבר רציף</b>
+        <ul><li>ψ יורד <b>ברציפות</b>: אין קפיצה, והפס הסטטיסטי צר – הירידה אמיתית ולא רעש.</li>
+        <li>החום הסגולי והסוספטיביליות מגיעים לשיא ב-T/Tc = ${t[kC].toFixed(3)} ו-${t[kX].toFixed(3)}. השיא <b>הוא</b> התנודות: סטיית התקן של ψ גדלה פי ${(sdMax / sdFar).toFixed(1)} לעומת קצה החלון.</li>
+        <li>אין היסטרזיס: חימום מסדר ושיווי משקל ממצב אקראי נותנים אותה עקומה (פרק 4).</li></ul></div>
+        <div class="callout warn"><b>למה השיא לא "אינסופי" ולמה הוא קצת מוזז?</b>
+        בסריג סופי אזורים מסודרים לא יכולים לגדול מעבר לגודל הסריג, ולכן ההתבדרות "מעוגלת" לשיא סופי, והשיא נמצא מעט מעל T<sub>c</sub> של סריג אינסופי. בסריגים גדולים יותר השיא גבוה וצר יותר (הגרפים למטה). זה <b>אפקט גודל-סופי</b>, לא שגיאה.</div>`;
+    } else {
+      const jump = Math.max(...h.e.slice(1).map((v, i) => v - h.e[i])), kJ = h.e.slice(1).map((v, i) => v - h.e[i]).indexOf(jump);
+      // loop = where heating and cooling energies differ by more than noise AND by a sizeable fraction of the jump
+      // (small low-T differences come from anti-phase boundaries, not from hysteresis)
+      const gap = h.e.map((v, i) => Math.abs(c.e[i] - v)), thr = h.e.map((_, i) => Math.max(3 * Math.hypot(h.e_err[i], c.e_err[i]), 0.15 * jump));
+      const open = t.filter((_, i) => gap[i] > thr[i]);
+      const lo = open.length ? Math.min(...open) : NaN, hi = open.length ? Math.max(...open) : NaN;
+      html = `<div class="callout"><b>מה רואים – מעבר מסדר ראשון</b>
+        <ul><li>בחימום ψ והאנרגיה <b>קופצים</b> בין T/Tc = ${t[kJ].toFixed(3)} ל-${t[kJ + 1].toFixed(3)}: האנרגיה עולה ב-${jump.toFixed(3)} J לאתר בצעד טמפרטורה אחד. זה <b>החום הכמוס</b>.</li>
+        <li>החום הסגולי הוא <b>שיא צר וגבוה</b> במקום הקפיצה (שם המערכת "בולעת" חום בלי להתחמם).</li>
+        <li>עקומות החימום והקירור <b>נפרדות</b> בטווח T/Tc ≈ ${isFinite(lo) ? lo.toFixed(3) + '–' + hi.toFixed(3) : '–'} (האזור המוצלל): <b>לולאת היסטרזיס</b>.</li></ul></div>
+        <div class="callout warn"><b>מה זה היסטרזיס, ולמה הוא קורה?</b>
+        במעבר מסדר ראשון יש לאנרגיה החופשית <b>שני מינימומים</b> (פרק 6), ובין שתי הפאזות יש <b>מחסום</b>: כדי לעבור, צריך ליצור "גרעין" של הפאזה החדשה, ולגרעין יש ממשק שעולה אנרגיה.
+        <ul><li><b>חימום ↑:</b> הסגסוגת נשארת מסודרת גם מעט מעל T<sub>c</sub> (<b>חימום-על</b>) עד שגרעין של אי-סדר מצליח להיווצר.</li>
+        <li><b>קירור ↓:</b> היא נשארת מופרעת גם מתחת ל-T<sub>c</sub> (<b>קירור-על</b>) עד שגרעין מסודר נוצר.</li>
+        <li>הפאזה ה"תקועה" נקראת <b>מטא-יציבה</b>. רוחב הלולאה תלוי בקצב השינוי ובגודל הדגימה: לולאה קיימת כי המחסום אמיתי, אבל רוחבה המדויק אינו תכונה תרמודינמית.</li>
+        <li>במעבר רציף <b>אין</b> מחסום (מינימום אחד שזז), ולכן אין לולאה – וזה אחד המבחנים הפשוטים ביותר לסוג המעבר.</li></ul></div>
+        <div class="callout"><b>למה בקירור ψ נשאר נמוך גם ב-T נמוך, אבל האנרגיה כמעט זהה?</b>
+        בקירור נוצרים כמה תחומים של 4 הווריאנטים, וגבולות ביניהם כמעט "חינמיים" במודל שכנים-ראשונים. האנרגיה נקבעת מקומית (כמעט מושלמת), אבל ψ מתמצע על כל הסריג ויוצא נמוך. לכן ללולאה עדיף להסתכל על <b>האנרגיה</b>.
+        מאותה סיבה <b>χ בקירור גבוה מתחת ל-T<sub>c</sub></b>: כל רפליקה נתקעה בתצורת תחומים אחרת, ולכן ψ שונה מאוד בין רפליקות. זו לא תנודה תרמית אלא "זיכרון" של תהליך הקירור – דוגמה לכך שמדד סטטיסטי נכון רק בשיווי משקל.</div>`;
+    }
+    root.querySelector('.zread').innerHTML = html;
+  };
+  root.querySelector('.zsel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    root.querySelectorAll('.zsel button').forEach(x => x.classList.toggle('on', x === b)); show(b.dataset.v); });
+  show('bcc');
+}
+
 const CHAPTERS = [
 // ============================================================================ 0
 { id: 'intro', group: 'פתיחה', title: 'מודל אחד, הרבה עולמות',
@@ -40,6 +178,7 @@ const CHAPTERS = [
   בסגסוגת Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. בכלי הזה נבין למה מעבר אחד <b>חלק</b> והשני <b>חד</b>,
   מה קורה ל<b>תנודות</b> ליד המעבר, ואיך כל זה יוצא ממודל פשוט אחד: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
   <div class="labslot"></div>
+  ${heroHTML()}
   <h2>אותו מודל – פירושים שונים</h2>
   <p>במודל איזינג לכל אתר בסריג יש <b>שני מצבים</b> (σ = ±1) ויש <b>אינטראקציה בין שכנים</b>. המתמטיקה לא "יודעת" מה σ מייצג – לחצו כדי להחליף פירוש:</p>
   <div class="worlds">
@@ -57,6 +196,7 @@ const CHAPTERS = [
   </div>
   ${modelBox(MODEL_BOX.base.yes, MODEL_BOX.base.no)}`,
   setup(root, lab) {
+    heroSetup(root, lab);
     root.querySelectorAll('.world').forEach(w => w.onclick = () => {
       root.querySelectorAll('.world').forEach(x => x.classList.toggle('on', x === w));
       const c = w.dataset.color; lab.clickSeg('color', c);
@@ -146,6 +286,7 @@ const CHAPTERS = [
   <h1>אנרגיה מול אנטרופיה</h1>
   <p class="lead">האנרגיה "רוצה" סדר, האנטרופיה "רוצה" אי-סדר. הטמפרטורה היא המשקל של האנטרופיה באנרגיה החופשית
   <span class="ltr">F = E − TS</span>. ב-T<sub>c</sub> הכף מתהפכת: זה מעבר הפאזה.</p>
+  ${heroHTML('הגרף של מעבר הפאזה')}
   <h2>ארבעה משטרים – לחצו על כרטיס</h2>
   <div class="limits">
     <div class="card" data-tr="0.05"><h4>אפס מוחלט</h4><div class="tt">T → 0</div><p>רק אנרגיה. <b>סדר מושלם</b>, ψ = 1. שני מצבי יסוד שקולים (איזה תת-סריג מקבל את A) – המערכת "בוחרת" אחד: <b>שבירת סימטריה ספונטנית</b>.</p></div>
@@ -167,6 +308,7 @@ const CHAPTERS = [
   ${modelBox(['שבירת סימטריה, פגמים תרמיים, סדר קצר-טווח', 'T<sub>c</sub> מדויקת בסריג ריבועי (אונסאגר)'],
      ['סגסוגות אמיתיות הן תלת-ממדיות (פרק 3)', 'אנרגיית פגם אמיתית כוללת הרפיית סריג'])}`,
   setup(root, lab) {
+    heroSetup(root, lab);
     root.querySelectorAll('.limits .card').forEach(c => c.onclick = () => {
       const tr = +c.dataset.tr; lab.setT(tr * lab.tc(), true);
       if (tr < 0.1) lab.engine.send('order');
@@ -209,6 +351,7 @@ const CHAPTERS = [
   <div class="kicker">פרק 4 · הלב של הכלי</div>
   <h1>מעבר מסדר ראשון מול מעבר רציף</h1>
   <p class="lead">אותו מודל, אותה דינמיקה – ושני סוגי מעבר שונים. הנה שלוש "עדויות" שמבחינות ביניהם, מנתוני ה-GPU (סריגים גדולים, 256 רפליקות).</p>
+  ${heroHTML('שני סוגי המעבר על גרף אחד')}
   <table class="t">
     <tr><th></th><th>מסדר ראשון – "חד" <span class="pill sharp">Cu₃Au</span></th><th>רציף – "חלק" <span class="pill smooth">CuZn</span></th></tr>
     <tr><td>פרמטר סדר ψ(T)</td><td><b>קופץ</b> מ-‎~0.7 לאפס</td><td>יורד <b>ברציפות</b> לאפס</td></tr>
@@ -243,7 +386,8 @@ const CHAPTERS = [
     למה מבנה מסוים בוחר סוג מסוים – בפרק 6 (לנדאו).</p></div></details>
   ${modelBox(['סוג המעבר: B2 רציף, L1₂ חד – בהתאם לניסוי', 'היסטרזיס, מצבים מטא-יציבים, דו-קיום פאזות'],
      ['גודל החום הכמוס בניסוי מושפע גם מוויברציות ומאמצים', 'קינטיקת ניקלואציה אמיתית תלויה בחללים ובמאמצים אלסטיים'])}`,
-  setup(root) {
+  setup(root, lab) {
+    heroSetup(root, lab);
     const D = R(), [c0, c1, c2, c3, cm] = PAL();
     const TcB = 6.3544, TcF = 1.81;
     // evidence 1
@@ -285,15 +429,18 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 5
-{ id: 'fluct', group: 'מעבר הפאזה', title: 'תנודות והנקודה הקריטית',
+{ id: 'fluct', group: 'מעבר הפאזה', title: 'תנודות וקרבת המעבר',
   preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 1.01, init: 'random', color: 'domain', tab: 'time', autorun: true , task: "הסריג נמצא ממש ב-T<sub>c</sub>: שימו לב לאיים בכל הגדלים. הזיזו מעט את הטמפרטורה למעלה ולמטה." },
   html: () => `
   <div class="kicker">פרק 5 · תנודות</div>
   <h1>מה קורה ממש ב-T<sub>c</sub>?</h1>
   <p class="lead">בדרך כלל תנודות זניחות במערכת גדולה (∝ 1/√N). ליד מעבר רציף אין "עלות" לשנות את הסדר, ולכן נוצרים איים מסודרים <b>בכל הגדלים</b> – עד גודל הסריג כולו.
-  הסימולציה למטה רצה על סריג 96×96 ממש ב-T<sub>c</sub>, בצביעת תחומים.</p>
+  כאן מתקרבים לחלון הצר סביב T<sub>c</sub>, עם הרבה דגימות כדי שהרעש לא יסתיר את הפיזיקה.</p>
+  ${zoomHTML()}
+  <h2>לראות את התנודות בעיניים <span class="pill livep">חי</span></h2>
+  <p>סריג 96×96 ממש ב-T<sub>c</sub>, בצביעת תחומים: איים מסודרים בכל הגדלים, נוצרים ונעלמים.</p>
   <div class="labslot"></div>
-  <h2>חום סגולי = תנודות האנרגיה</h2>
+  <h2>תלות בגודל הסריג: חום סגולי = תנודות האנרגיה</h2>
   <div class="eq">C = (⟨E²⟩ − ⟨E⟩²) / (k<sub>B</sub>T²)          χ = N(⟨ψ²⟩ − ⟨ψ⟩²) / (k<sub>B</sub>T)</div>
   <p>זה <b>משפט תנודה–דיסיפציה</b>: גודל התגובה (כמה חום צריך כדי לחמם) שווה לגודל התנודות הספונטניות. וזה גם בדיוק <b>איך הסימולציה מחשבת</b> את C ו-χ – מהשונות של הדגימות.</p>
   <div class="charts"><div class="chartbox tall"><canvas class="f1"></canvas></div><div class="chartbox tall"><canvas class="f2"></canvas></div></div>
@@ -315,6 +462,7 @@ const CHAPTERS = [
   ${modelBox(['התבדרות C ו-χ, מעריכים קריטיים, אוניברסליות', 'פרקטליות של איים ליד T<sub>c</sub>'],
      ['בניסוי ההתבדרות "מעוגלת" על ידי אי-הומוגניות ואי-סדר', 'מעריכים מדויקים דורשים סריגים גדולים מאוד וניתוח סקיילינג'])}`,
   setup(root) {
+    zoomSetup(root);
     const D = R(), [c0, c1, c2, c3, cm] = PAL(), cols = [cm, c1, c0];
     if (!D.bcc) { ['.f1', '.f2', '.f3'].forEach(s => noData(root, s)); return; }
     const runs = Object.values(D.bcc), vl = { vlines: [{ x: 6.3544, label: 'Tc' }] };

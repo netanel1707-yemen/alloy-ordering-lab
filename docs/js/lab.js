@@ -178,6 +178,8 @@ class Lab {
     if (preset.autorun) this.run(); else if (preset.autorun === false) this.pause();
     setTimeout(() => this.draw(), 50);
   }
+  listen(f) { (this.listeners = this.listeners || []).push(f); }
+  unlistenAll() { this.listeners = []; }
   clickSeg(k, v) { const b = this.el.querySelector(`.seg[data-k=${k}] button[data-v="${v}"]`); if (b) b.click(); }
 
   load(preset) {
@@ -260,6 +262,7 @@ class Lab {
       this.q('.kel').textContent = k ? ` · ≈ ${Math.round(m.T * k.K)} K ב-${k.name}` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       if (m.spins) { this.spins = m.spins; this.draw(); }
+      (this.listeners || []).forEach(f => f(m, this));
       if (m.running) {
         this.series.push([m.t, m.T, m.e, m.psi, m.alpha1]); if (this.series.length > 1500) this.series.shift();
         this.ehist.push(m.e); if (this.ehist.length > 1500) this.ehist.shift();

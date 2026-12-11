@@ -20,6 +20,8 @@ RUNS = {
     "fcc_heat": {L: f"fcc_L{L}_heat" for L in (8, 12)},
     "fcc_cool": {L: f"fcc_L{L}_cool" for L in (8, 12)},
     "tri":     {48: "tri_L48_coarse"},
+    "wide":    {"bcc": "wide_bcc_L12", "fcc_heat": "wide_fcc_L12_heat", "fcc_cool": "wide_fcc_L12_cool"},
+    "hi":      {"bcc": "hi_bcc_L16", "fcc_heat": "hi_fcc_L12_heat", "fcc_cool": "hi_fcc_L12_cool"},
 }
 
 
@@ -38,6 +40,14 @@ def summarize(tag):
            "replicas": int(E.shape[1]), "samples": int(E.shape[2])}
     for k in ("psi", "psi_err", "e", "e_err", "C", "chi", "U"):
         out[k] = r(s[k])
+    # error bars for the fluctuation quantities: split the independent replicas into blocks
+    nb = 16 if E.shape[1] >= 64 else 4
+    Cb = np.array([N * blk.reshape(len(T), -1).var(1) / T ** 2 for blk in np.array_split(E, nb, axis=1)])
+    Xb = np.array([N * blk.reshape(len(T), -1).var(1) / T for blk in np.array_split(P, nb, axis=1)])
+    out["C_err"] = r(Cb.std(0) / np.sqrt(nb))
+    out["chi_err"] = r(Xb.std(0) / np.sqrt(nb))
+    out["psi_sd"] = r(P.reshape(len(T), -1).std(1))          # size of the order-parameter fluctuations
+    out["e_sd"] = r(E.reshape(len(T), -1).std(1))
     # energy histograms (per site) at every temperature, 40 bins on a common range
     e = E.reshape(len(T), -1)
     lo, hi = float(e.min()), float(e.max())

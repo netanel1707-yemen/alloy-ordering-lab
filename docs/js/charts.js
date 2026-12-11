@@ -69,6 +69,13 @@ class Chart {
     if (this.opt.title) { g.font = '600 13px ' + this.css('--font'); g.direction = 'rtl'; g.fillText(this.opt.title, m.l + pw / 2, 16); g.direction = 'ltr'; g.font = font; }
 
     g.save(); g.beginPath(); g.rect(m.l, m.t, pw, ph); g.clip();
+    // shaded regions (e.g. ordered / disordered phase) with a label at the top
+    for (const r of this.extra.regions || []) {
+      const xa = X(Math.max(r.x0, x0)), xb = X(Math.min(r.x1, x1));
+      g.fillStyle = r.color; g.globalAlpha = r.alpha || 0.10; g.fillRect(xa, m.t, xb - xa, ph); g.globalAlpha = 1;
+      if (r.label) { g.fillStyle = r.ink || muted; g.font = '600 13px ' + this.css('--font'); g.direction = 'rtl'; g.textAlign = 'center';
+        g.fillText(r.label, (xa + xb) / 2, m.t + ph - 10); g.direction = 'ltr'; g.font = font; }
+    }
     // vertical markers
     for (const v of this.extra.vlines || []) {
       g.strokeStyle = v.color || muted; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(v.x), m.t); g.lineTo(X(v.x), m.t + ph); g.stroke(); g.setLineDash([]);
@@ -84,6 +91,12 @@ class Chart {
         const w = s.x.length > 1 ? Math.abs(X(s.x[1]) - X(s.x[0])) * 0.9 : 6;
         s.x.forEach((x, i) => g.fillRect(X(x) - w / 2, Y(s.y[i]), w, Y(y0) - Y(s.y[i])));
         g.globalAlpha = 1; continue;
+      }
+      if (s.y2) {               // shaded area between two curves (e.g. a hysteresis loop)
+        g.fillStyle = col; g.globalAlpha = s.alpha || 0.16; g.beginPath();
+        s.x.forEach((x, i) => g.lineTo(X(x), Y(s.y[i])));
+        for (let i = s.x.length - 1; i >= 0; i--) g.lineTo(X(s.x[i]), Y(s.y2[i]));
+        g.fill(); g.globalAlpha = 1; continue;
       }
       if (s.err && s.band !== false) {
         g.fillStyle = col; g.globalAlpha = 0.18; g.beginPath();
@@ -101,6 +114,10 @@ class Chart {
         g.fillStyle = s.hollow ? this.css('--card') : col; g.strokeStyle = col; g.lineWidth = 1.5;
         s.x.forEach((x, i) => { if (!isFinite(s.y[i])) return; g.beginPath(); g.arc(X(x), Y(s.y[i]), s.r || 3.2, 0, 7); g.fill(); g.stroke(); });
       }
+    }
+    for (const a of this.extra.notes || []) {
+      g.fillStyle = a.color || ink; g.font = '600 12px ' + this.css('--font'); g.direction = 'rtl'; g.textAlign = a.align || 'center';
+      g.fillText(a.text, X(a.x), Y(a.y)); g.direction = 'ltr'; g.font = font;
     }
     g.restore();
 
