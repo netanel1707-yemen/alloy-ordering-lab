@@ -37,62 +37,65 @@ class Lab {
       <div class="lab-view">
         <canvas class="c2d"></canvas><canvas class="c3d" style="display:none"></canvas>
         <div class="vtools">
-          <div class="seg" data-k="color">
-            <button data-v="species" class="on">סוגי אטומים</button>
+          <div class="seg" data-k="color" title="איך לצבוע את האתרים">
+            <button data-v="species" class="on">אטומים</button>
             <button data-v="domain">תחומים</button>
-            <button data-v="spin">ספינים</button>
-            <button data-v="gas">גז סריג</button>
+            <button data-v="spin" hidden>ספינים</button>
+            <button data-v="gas" hidden>גז סריג</button>
           </div>
-          <div class="seg only3d" data-k="hide"><button data-v="0" class="on">כל האטומים</button><button data-v="1">רק המיעוט</button></div>
+          <div class="seg only3d" data-k="hide"><button data-v="0" class="on">הכול</button><button data-v="1">רק המיעוט</button></div>
         </div>
         <span class="live off">⏸ מושהה</span>
         <div class="legend"><span class="lgA" style="--c:var(--A)"></span><span class="lgB" style="--c:var(--B)"></span></div>
-        <div class="hint3d only3d">גרור לסיבוב · גלגלת להגדלה</div>
+        <div class="hint3d only3d">גררו לסיבוב · גלגלת להגדלה</div>
       </div>
       <div class="lab-side">
+        <div class="task" hidden></div>
         <div class="readout">
-          <div class="big"><label>טמפרטורה T/J</label><b class="rT">–</b></div>
-          <div class="big"><label>T / T<sub>c</sub></label><b class="rTr">–</b></div>
-          <div><label>זמן (MCS)</label><b class="rt">0</b></div>
-          <div class="big"><label>סדר ארוך-טווח ψ</label><b class="rpsi">–</b></div>
-          <div><label>אנרגיה לאתר e/J</label><b class="re">–</b></div>
-          <div><label>סדר קצר-טווח α₁</label><b class="ra">–</b></div>
+          <div class="big" title="הטמפרטורה ביחס לטמפרטורת המעבר. מתחת ל-1: פאזה מסודרת"><label>T / T<sub>c</sub></label><b class="rTr">–</b><small class="rT"></small></div>
+          <div class="big" title="סדר ארוך-טווח: 1 = סדר מושלם, 0 = אין סדר"><label>סדר ψ</label><b class="rpsi">–</b><i class="bar"><i class="barfill"></i></i></div>
+          <div title="צעדי מונטה קרלו: ניסיון החלפה אחד לכל אטום"><label>זמן (MCS)</label><b class="rt">0</b></div>
         </div>
+        <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> <span class="kel"></span></div>
         <div class="ctl">
           <div class="row">
             <button class="btn primary bplay">▶ הפעל</button>
-            <button class="btn bstep" title="צעד מונטה קרלו אחד (MCS)">צעד ⏭</button>
-            <button class="btn small brand">התחל אקראי</button>
-            <button class="btn small bord">התחל מסודר</button>
+            <button class="btn bstep" title="צעד מונטה קרלו אחד">⏭</button>
+            <span class="spacer"></span>
+            <div class="seg" data-k="start" title="מאיפה להתחיל">
+              <button class="brand">↺ אקראי</button><button class="bord">▦ מסודר</button>
+            </div>
           </div>
-          <div class="sl"><span>טמפרטורה</span><input type="range" class="sT" min="0" max="1000" value="500"><output class="oT"></output></div>
-          <div class="tc-scale"><i class="tcmark">T<sub>c</sub></i></div>
-          <div class="row">
-            <button class="btn small bheat">🔥 חמם לאט</button>
-            <button class="btn small bcool">❄ קרר לאט</button>
-            <button class="btn small bquench" title="קירור פתאומי ל-0.4·Tc">⚡ הקפאה מהירה</button>
-            <span class="kel" style="font-size:13px;color:var(--muted)"></span>
+          <div class="tslider">
+            <div class="tlab"><span>❄ קר</span><b>טמפרטורה <output class="oT"></output></b><span>חם 🔥</span></div>
+            <input type="range" class="sT" min="0" max="1000" value="500" aria-label="טמפרטורה">
+            <div class="tc-scale"><i class="tcmark">T<sub>c</sub></i></div>
           </div>
-          <div class="sl"><span>מהירות</span><input type="range" class="sSpeed" min="0.1" max="3" step="0.1" value="1"><output class="oS">×1</output></div>
-          <details class="adv"><summary style="cursor:pointer;color:var(--accent);font-size:14px">⚙ הגדרות המערכת (סריג, הרכב, גודל, דינמיקה)</summary>
-            <div class="row" style="margin-top:8px">
+          <div class="seg wide" data-k="ramp">
+            <button class="bcool" title="הורדה הדרגתית של הטמפרטורה">❄ קירור איטי</button>
+            <button class="bheat" title="העלאה הדרגתית של הטמפרטורה">🔥 חימום איטי</button>
+            <button class="bquench" title="ערבוב ואז קירור פתאומי ל-0.4·Tc">⚡ הקפאה</button>
+          </div>
+          <details class="adv"><summary>⚙ הגדרות מתקדמות</summary>
+            <div class="sl"><span>מהירות</span><input type="range" class="sSpeed" min="0.1" max="3" step="0.1" value="1"><output class="oS">×1</output></div>
+            <div class="row">
               <label>סריג <select class="selLat">
                 <option value="square">ריבועי 2D</option><option value="triangular">משולשי 2D</option>
                 <option value="sc">קובי פשוט 3D</option><option value="bcc">bcc 3D (פליז β)</option><option value="fcc">fcc 3D (Cu₃Au)</option></select></label>
-              <label>גודל L <select class="selL"></select></label>
+              <label>גודל <select class="selL"></select></label>
+              <label>הרכב x<sub>A</sub> <select class="selX"></select></label>
             </div>
             <div class="row">
-              <label>הרכב x<sub>A</sub> <select class="selX"></select></label>
               <label>דינמיקה <select class="selDyn"><option value="global">החלפה גלובלית (שיווי משקל מהיר)</option><option value="local">החלפת שכנים (דיפוזיה)</option></select></label>
             </div>
             <div class="sl"><span>J₂ / J₁</span><input type="range" class="sJ2" min="-0.5" max="0.5" step="0.05" value="0"><output class="oJ2">0</output></div>
-            <div class="cap">J₁&gt;0: אטומים שונים "מושכים" ⇒ סדר. J₂ = אינטראקציה עם שכן שני.</div>
+            <div class="cap">J₂ = אינטראקציה עם שכן שני (0 = מודל השכנים הקרובים בלבד).</div>
           </details>
         </div>
       </div>
       <div class="lab-charts">
         <div class="charttabs">
-          <div class="seg" data-k="tab"><button data-v="time" class="on">📈 בזמן אמת</button><button data-v="scan">🌡 סריקת טמפרטורה</button><button data-v="hist">📊 היסטוגרמת אנרגיה</button></div>
+          <div class="seg" data-k="tab"><button data-v="time" class="on">📈 לאורך זמן</button><button data-v="scan">🌡 מול טמפרטורה</button><button data-v="hist">📊 התפלגות אנרגיה</button></div>
           <span class="scanbtns" style="display:none">
             <button class="btn small bscanC">סרוק בקירור ↓</button>
             <button class="btn small bscanH">סרוק בחימום ↑</button>
@@ -121,8 +124,9 @@ class Lab {
     const q = this.q;
     this.el.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       const k = seg.dataset.k, v = b.dataset.v;
+      if (k === 'start' || k === 'ramp') return;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       if (k === 'color') this.setColor(v);
       if (k === 'hide') { this.r3.hideMajority = v === '1'; this.draw(); }
       if (k === 'tab') this.setTab(v);
@@ -165,7 +169,8 @@ class Lab {
   // ------------------------------------------------------------------ public
   mount(slot, preset = {}) {
     slot.appendChild(this.el);
-    const need = ['lattice', 'L', 'xA', 'init', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
+    if ('task' in preset || !preset.reload) { const t = this.q('.task'); t.hidden = !preset.task; t.innerHTML = preset.task ? '<b>נסו:</b> ' + preset.task : ''; }
+    const need = ['lattice', 'L', 'xA', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
     if (preset.color) this.clickSeg('color', preset.color);
     if (preset.tab) this.clickSeg('tab', preset.tab);
     if (need) this.load(preset);
@@ -176,7 +181,7 @@ class Lab {
   clickSeg(k, v) { const b = this.el.querySelector(`.seg[data-k=${k}] button[data-v="${v}"]`); if (b) b.click(); }
 
   load(preset) {
-    const { autorun, color, tab, reload, Tr, ...rest } = preset;
+    const { autorun, color, tab, reload, Tr, task, ...rest } = preset;
     Object.assign(this.p, rest);
     const tc = this.tc();
     if (Tr !== undefined) this.p.T = Tr * tc;
@@ -248,10 +253,11 @@ class Lab {
       this.st = m; this.p.T = m.T;
       const tc = this.tc(), k = kelvin(this.p.lattice, this.p.xA);
       const f = (v, d = 3) => (v === undefined ? '–' : v.toFixed(d));
-      this.q('.rT').textContent = f(m.T); this.q('.rTr').textContent = f(m.T / tc, 2);
+      this.q('.rT').textContent = 'T = ' + f(m.T) + ' J'; this.q('.rTr').textContent = f(m.T / tc, 2);
+      this.q('.barfill').style.width = Math.max(0, Math.min(1, m.psi)) * 100 + '%';
       this.q('.rt').textContent = m.t.toLocaleString('en');
       this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
-      this.q('.kel').textContent = k ? `≈ ${Math.round(m.T * k.K)} K ב-${k.name}` : '';
+      this.q('.kel').textContent = k ? ` · ≈ ${Math.round(m.T * k.K)} K ב-${k.name}` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       if (m.spins) { this.spins = m.spins; this.draw(); }
       if (m.running) {

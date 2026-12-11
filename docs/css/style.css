@@ -221,3 +221,27 @@ footer { color: var(--muted); font-size: 13px; margin-top: 50px; border-top: 1px
   .charts, .evidence, .limits, .modelbox { grid-template-columns: 1fr; }
   .modelbox .miss { border-inline-start: 0; border-top: 1px solid var(--line); }
 }
+
+/* ---- lab: calmer control panel ---- */
+.readout div { position: relative; }
+.readout small { display: block; text-align: end; font-size: 11.5px; color: var(--muted); font-family: var(--mono); direction: ltr; }
+.readout .bar { display: block; height: 4px; background: var(--bg2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.readout .barfill { display: block; height: 100%; width: 0; background: var(--accent); }
+.minor { font-size: 13px; color: var(--muted); padding: 0 4px; }
+.minor b { font-family: var(--mono); font-weight: 500; color: var(--ink2); direction: ltr; display: inline-block; }
+.ctl .spacer { flex: 1; }
+.ctl .bplay { min-width: 104px; justify-content: center; }
+.tslider { background: var(--bg2); border-radius: 11px; padding: 8px 12px 2px; }
+.tslider .tlab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.tslider .tlab b { color: var(--ink); font-weight: 500; font-size: 14px; }
+.tslider .tlab output { font-family: var(--mono); direction: ltr; display: inline-block; }
+.seg.wide { display: flex; }
+.seg.wide button { flex: 1; padding: 6px 4px; font-size: 13.5px; }
+.seg[data-k=start] button, .seg[data-k=ramp] button { transition: .12s; }
+.seg[data-k=start] button:hover, .seg[data-k=ramp] button:hover { background: var(--accent-soft); color: var(--accent); }
+details.adv summary { cursor: pointer; color: var(--muted); font-size: 13.5px; list-style: none; }
+details.adv summary:hover { color: var(--accent); }
+details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
+.task { background: color-mix(in srgb, var(--A) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--A) 40%, var(--line)); border-radius: 11px; padding: 9px 13px; font-size: 14.5px; }
+.task b { color: color-mix(in srgb, var(--A) 70%, var(--ink)); }
+.ctl label { font-size: 13.5px; color: var(--ink2); }

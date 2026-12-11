@@ -32,7 +32,7 @@ const showme = (label, preset) => `<button class="btn small showme" data-preset=
 const CHAPTERS = [
 // ============================================================================ 0
 { id: 'intro', group: 'פתיחה', title: 'מודל אחד, הרבה עולמות',
-  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'random', color: 'species', tab: 'time', autorun: true },
+  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'species', tab: 'time', autorun: true , task: "לחצו ▶ הפעל, ואז גררו את הטמפרטורה מעבר לסימון T<sub>c</sub> וצפו בלוח השחמט מתפרק." },
   html: () => `
   <div class="kicker">פרק 0 · פתיחה</div>
   <h1>מעבר פאזה מסוג סדר–אי-סדר בסגסוגות</h1>
@@ -67,7 +67,7 @@ const CHAPTERS = [
 
 // ============================================================================ 1
 { id: 'model', group: 'המודל', title: 'סגסוגת כמודל איזינג',
-  preset: { lattice: 'square', L: 24, xA: 0.5, Tr: 0.6, init: 'random', color: 'species', tab: 'time', autorun: false },
+  preset: { lattice: 'square', L: 24, xA: 0.5, Tr: 0.6, init: 'random', color: 'species', tab: 'time', autorun: false , task: "לחצו ⏭ כמה פעמים כדי לראות צעדים בודדים, ואז ▶ הפעל." },
   html: () => `
   <div class="kicker">פרק 1 · המודל</div>
   <h1>מאנרגיות קשר למודל איזינג</h1>
@@ -140,7 +140,7 @@ const CHAPTERS = [
 
 // ============================================================================ 2
 { id: 'transition2d', group: 'מעבר הפאזה', title: 'מעבר הפאזה בדו-ממד',
-  preset: { lattice: 'square', L: 48, xA: 0.5, Tr: 1.6, init: 'random', color: 'species', tab: 'time', autorun: true },
+  preset: { lattice: 'square', L: 48, xA: 0.5, Tr: 1.6, init: 'random', color: 'species', tab: 'time', autorun: true , task: "לחצו על אחד מארבעת הכרטיסים למעלה, או ❄ קירור איטי, ועקבו אחרי ψ בגרף." },
   html: () => `
   <div class="kicker">פרק 2 · מעבר הפאזה</div>
   <h1>אנרגיה מול אנטרופיה</h1>
@@ -177,7 +177,7 @@ const CHAPTERS = [
 
 // ============================================================================ 3
 { id: 'threed', group: 'מעבר הפאזה', title: 'תלת-ממד: פליז β ו-Cu₃Au',
-  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true },
+  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true , task: "גררו את הקובייה כדי לסובב. בחרו 'תחומים' ו'רק המיעוט' כדי לראות את הסדר מבפנים." },
   html: () => `
   <div class="kicker">פרק 3 · תלת-ממד</div>
   <h1>שני מבנים אמיתיים</h1>
@@ -204,7 +204,7 @@ const CHAPTERS = [
 
 // ============================================================================ 4
 { id: 'order', group: 'מעבר הפאזה', title: 'חד או חלק?', star: true,
-  preset: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'domain', tab: 'hist', autorun: true },
+  preset: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'domain', tab: 'hist', autorun: true , task: "לחצו 🔥 חימום איטי ושימו לב מתי ψ צונח. ואז ❄ קירור איטי: האם הסדר חוזר באותה טמפרטורה?" },
   html: () => `
   <div class="kicker">פרק 4 · הלב של הכלי</div>
   <h1>מעבר מסדר ראשון מול מעבר רציף</h1>
@@ -286,7 +286,7 @@ const CHAPTERS = [
 
 // ============================================================================ 5
 { id: 'fluct', group: 'מעבר הפאזה', title: 'תנודות והנקודה הקריטית',
-  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 1.01, init: 'random', color: 'domain', tab: 'time', autorun: true },
+  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 1.01, init: 'random', color: 'domain', tab: 'time', autorun: true , task: "הסריג נמצא ממש ב-T<sub>c</sub>: שימו לב לאיים בכל הגדלים. הזיזו מעט את הטמפרטורה למעלה ולמטה." },
   html: () => `
   <div class="kicker">פרק 5 · תנודות</div>
   <h1>מה קורה ממש ב-T<sub>c</sub>?</h1>
@@ -388,7 +388,7 @@ const CHAPTERS = [
 
 // ============================================================================ 7
 { id: 'meanfield', group: 'למה?', title: 'איפה השדה הממוצע נכשל',
-  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'random', color: 'species', tab: 'scan', autorun: false },
+  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'random', color: 'species', tab: 'scan', autorun: false , task: "פתחו '🌡 מול טמפרטורה' ולחצו 'סרוק בקירור'." },
   html: () => `
   <div class="kicker">פרק 7 · תאוריה מול סימולציה</div>
   <h1>Bragg–Williams: אותו מודל, בלי תנודות</h1>
@@ -439,7 +439,7 @@ const CHAPTERS = [
 
 // ============================================================================ 8
 { id: 'dimension', group: 'למה?', title: 'הממד משנה הכול',
-  preset: { lattice: 'triangular', L: 36, xA: 1 / 3, Tr: 0.8, init: 'random', color: 'domain', tab: 'time', autorun: true },
+  preset: { lattice: 'triangular', L: 36, xA: 1 / 3, Tr: 0.8, init: 'random', color: 'domain', tab: 'time', autorun: true , task: "לחצו ❄ קירור איטי וצפו בשלושת צבעי התחומים." },
   html: () => `
   <div class="kicker">פרק 8 · דו-ממד מול תלת-ממד</div>
   <h1>כשהתנודות מנצחות את לנדאו</h1>
@@ -471,7 +471,7 @@ const CHAPTERS = [
 
 // ============================================================================ 9
 { id: 'kinetics', group: 'זמן', title: 'קינטיקה: איך מגיעים לסדר',
-  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 3, init: 'random', color: 'domain', tab: 'time', autorun: false },
+  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 3, init: 'random', color: 'domain', tab: 'time', autorun: false , task: "לחצו ⚡ הקפאה וצפו בתחומים גדלים. נסו גם ⚙ הגדרות מתקדמות ← דינמיקה: החלפת שכנים." },
   html: () => `
   <div class="kicker">פרק 9 · מימד הזמן</div>
   <h1>מה קורה כשמקררים מהר?</h1>
