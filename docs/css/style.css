@@ -256,3 +256,15 @@ details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
 .hero-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font-size: 13.5px; color: var(--ink2); }
 .hero-keys i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
 .hero-keys i.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); }
+
+/* film strip of equilibrium snapshots */
+.strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 10px 0 4px; }
+.strip .frame { margin: 0; cursor: pointer; border-radius: 10px; padding: 6px; border: 1px solid var(--line); background: var(--card); transition: .15s; }
+.strip .frame:hover { border-color: var(--accent); transform: translateY(-2px); }
+.strip canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; display: block; }
+.strip figcaption { display: flex; justify-content: space-between; gap: 4px; font-size: 12.5px; margin-top: 5px; flex-wrap: wrap; }
+.strip small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.strip .frame.below figcaption b { color: var(--good); }
+.strip .frame.above figcaption b { color: var(--bad); }
+.strip .frame.at { border-color: var(--accent); }
+@media (max-width: 900px) { .strip { grid-template-columns: repeat(3, 1fr); } }

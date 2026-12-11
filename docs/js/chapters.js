@@ -169,6 +169,151 @@ function zoomSetup(root) {
   show('bcc');
 }
 
+// ---------------------------------------------------------------------------- film strip (chapter 2)
+// Equilibrium snapshots from the GPU (research/snapshots.py). Each pixel = which of the two
+// checkerboard arrangements that site agrees with: one colour = ordered region.
+const STRIP_TXT = { 0.5: 'סדר כמעט מושלם; פגמים בודדים', 0.9: 'פגמים ואיים קטנים בתוך הסדר', 0.97: 'צבע אחד שולט, עם "חורים" גדולים',
+  1: 'ב-T<sub>c</sub>: כתמים בכל הגדלים (פרקטל)', 1.05: 'אין צבע ששולט; כתמים בגודל בינוני', 2: 'ערבוב אקראי' };
+function stripHTML() {
+  return `<h2>איך זה נראה באמת <span class="pill data">GPU</span></h2>
+  <p>שש תמונות משיווי משקל של אותה סגסוגת, מקור לחם. <b>כל פיקסל צבוע לפי איזה מבין שני סידורי "לוח השחמט" הוא מתאים</b>:
+  אזור בצבע אחד הוא אזור מסודר, ושני צבעים מעורבבים הם אי-סדר. לחצו על תמונה כדי להריץ את הסימולציה החיה באותה טמפרטורה.</p>
+  <div class="strip"></div>
+  <p class="cap stripcap"></p>`;
+}
+function stripSetup(root, lab) {
+  const box = root.querySelector('.strip'), S = R().snapshots; if (!box) return;
+  if (!S) { box.innerHTML = '<div class="cap">התמונות עדיין מחושבות על ה-GPU.</div>'; return; }
+  const col = [[232, 93, 117], [64, 184, 150]];
+  for (const fr of S.frames) {
+    const raw = atob(fr.bits), L = S.L, cv = document.createElement('canvas'); cv.width = cv.height = L;
+    const img = cv.getContext('2d').createImageData(L, L);
+    for (let n = 0; n < L * L; n++) {
+      const bit = (raw.charCodeAt(n >> 3) >> (7 - (n & 7))) & 1, c = col[bit];
+      img.data.set([c[0], c[1], c[2], 255], 4 * n);
+    }
+    cv.getContext('2d').putImageData(img, 0, 0);
+    const fig = document.createElement('figure');
+    fig.title = 'לחצו כדי להריץ את הסימולציה בטמפרטורה הזו';
+    fig.className = 'frame' + (fr.f < 1 ? ' below' : fr.f > 1 ? ' above' : ' at');
+    fig.innerHTML = `<figcaption><b class="ltr">T/T<sub>c</sub> = ${fr.f}</b><span class="ltr">ψ = ${fr.psi.toFixed(2)}</span></figcaption><small>${STRIP_TXT[fr.f] || ''}</small>`;
+    fig.prepend(cv);
+    fig.onclick = () => { lab.setT(fr.f * lab.tc(), true); lab.clickSeg('tab', 'time'); lab.run(); lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    box.appendChild(fig);
+  }
+  root.querySelector('.stripcap').innerHTML = `סריג ${S.L}×${S.L} (${S.L * S.L} אטומים), דינמיקת Kawasaki על ה-GPU. מתחת ל-T<sub>c</sub> ההתחלה מסודרת ומעליה אקראית, כדי שלא יישארו תחומים "מההתחלה".
+  מכל טמפרטורה נבחרה הרפליקה עם ψ החציוני מתוך 16, כלומר תמונה <b>טיפוסית</b> ולא מקרית.
+  שימו לב למעבר בין 0.97 ל-1.05: הטמפרטורה זזה רק ב-8%, אבל הצבע ששולט נעלם. <b>למה לא תמונות עוד יותר קרובות ל-T<sub>c</sub>?</b>
+  שם אורך הקורלציה גדול מהסריג עצמו, וסריג סופי נראה מסודר משני הצדדים. זה אפקט גודל-סופי, לא פיזיקה של חומר אמיתי (ניסינו: בסריג 64 ב-1.01 T<sub>c</sub> יצא ψ ≈ 0.6).`;
+}
+
+// ---------------------------------------------------------------------------- entropy (chapter 4)
+function entropyHTML() {
+  return `<h2>עדות 4: האנטרופיה <span class="pill data">GPU</span></h2>
+  <div class="charts"><div class="chartbox tall"><canvas class="gS"></canvas></div><div class="card entxt"></div></div>
+  <p class="cap">האנטרופיה לאתר, מחושבת מהאנרגיה הנמדדת: <span class="ltr">dS = dE / T</span>, מסוכם מהטמפרטורה הנמוכה ביותר כלפי מעלה (k<sub>B</sub> = 1).
+  מחולקת באנטרופיית הערבוב האידאלית, כך ש-1 = ערבוב אקראי מלא.</p>`;
+}
+function entropySetup(root) {
+  const E = R().entropy, [c0, , c2, , cm] = PAL();
+  if (!E || !E.bcc) { noData(root, '.gS'); return; }
+  const Tc = { bcc: 6.3544, fcc: 1.81 }, ser = [];
+  for (const [k, name, color] of [['bcc', 'פליז β (רציף)', c0], ['fcc', 'Cu₃Au (חד)', c2]]) {
+    const e = E[k]; if (!e) continue;
+    ser.push({ name, x: e.T.map(t => t / Tc[k]), y: e.S.map(v => v / e.S_mix), color, points: true, width: 2.2 });
+  }
+  ser.push({ name: 'ערבוב אקראי', x: [0, 1.6], y: [1, 1], color: cm, dash: [6, 4], width: 1.5 });
+  chartIn(root, '.gS', { x: 'T / Tc', y: 'S / S_mix', yr: [0, 1.1], xr: [0, 1.6] }, ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'br' });
+  const pct = e => { const v = 100 * (e.S_inf / e.S_mix - 1); return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); };
+  const b = E.bcc, f = E.fcc;
+  let h = `<p><b class="ltr">T → 0</b>: <span class="ltr">S = 0</span>. סידור מושלם הוא מצב אחד בלבד.</p>
+    <p><b class="ltr">T → ∞</b>: S חייבת להגיע לאנטרופיית הערבוב <span class="ltr">−[x ln x + (1−x) ln(1−x)]</span>.
+    פליז β: <span class="ltr">${b.S_inf.toFixed(4)}</span> מול <span class="ltr">ln 2 = ${b.S_mix.toFixed(4)}</span> (<span class="ltr">${pct(b)}%</span>).`;
+  if (f) h += ` Cu₃Au: <span class="ltr">${f.S_inf.toFixed(4)}</span> מול <span class="ltr">${f.S_mix.toFixed(4)}</span> (<span class="ltr">${pct(f)}%</span>).`;
+  h += `</p><p class="cap">זו בדיקה חזקה של כל עקומת האנרגיה: אין בה שום פרמטר מותאם. מעבר לטמפרטורה הגבוהה ביותר שנמדדה, את ההמשך עד אינסוף משלים טור טמפרטורה-גבוהה. הוא תורם ${b.tail.toFixed(3)} בפליז${f ? ` ו-${f.tail.toFixed(3)} ב-Cu₃Au (כ-${Math.round(100 * f.tail / f.S_mix)}% מהסכום: שם הסריקה נעצרה ב-<span class="ltr">1.5 T<sub>c</sub></span> בלבד, ולכן ההתאמה שם חלשה יותר)` : ''}.</p>`;
+  if (f) { const m = f.max_step;
+    h += `<div class="callout"><b>מה ההבדל?</b> בפליז האנטרופיה עולה ברציפות, והעלייה רק תלולה ליד T<sub>c</sub>. ב-Cu₃Au היא <b>קופצת</b>:
+    בין T=${m.T1.toFixed(2)} ל-${m.T2.toFixed(2)} נוספים <span class="ltr">ΔS ≈ ${m.dS.toFixed(3)}</span> (כ-${Math.round(100 * m.dS / f.S_mix)}% מכל אנטרופיית הערבוב) בצעד אחד.
+    זה <b>החום הכמוס</b>: <span class="ltr">L = T<sub>c</sub> ΔS</span>.</div>`; }
+  else h += `<div class="cap">נתוני Cu₃Au בכל טווח הטמפרטורות עדיין רצים על ה-GPU.</div>`;
+  root.querySelector('.entxt').innerHTML = h;
+}
+
+// ---------------------------------------------------------------------------- measured landscape (chapter 6)
+function landscapeHTML() {
+  return `<h2>ועכשיו מהסימולציה: F(ψ) נמדד <span class="pill data">GPU</span></h2>
+  <p>את הצורה של לנדאו אפשר <b>למדוד</b>. סופרים כמה זמן הסגסוגת מבלה בכל ערך של ψ, ואז
+  <span class="ltr">F(ψ) = −k<sub>B</sub>T ln P(ψ)</span>: ערך ψ שכיח = בור, ערך נדיר = גבעה.</p>
+  <div class="card">
+    <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <div class="seg lsys"><button data-v="bcc" class="on">פליז β (B2)</button><button data-v="fcc">Cu₃Au (L1₂)</button></div>
+      <div class="sl" style="flex:1;min-width:220px"><span>טמפרטורה</span><input type="range" class="lsT" min="0" max="1" step="1" value="0"><output class="olsT"></output></div>
+    </div>
+    <div class="charts" style="margin-top:8px"><div class="chartbox tall"><canvas class="lsF"></canvas></div><div class="lsverdict"></div></div>
+    <p class="cap lscap"></p>
+  </div>`;
+}
+function landscapeSetup(root) {
+  const D = R().landscape, sl = root.querySelector('.lsT');
+  if (!D || !(D.bcc || D.fcc)) { root.querySelector('.lsys').closest('.card').innerHTML = '<div class="cap" style="padding:12px">המדידה של F(ψ) עדיין רצה על ה-GPU.</div>'; return; }
+  const Tc = { bcc: 6.3544, fcc: 1.81 };
+  let sys = D.bcc ? 'bcc' : 'fcc';
+  if (!D.fcc) root.querySelector('.lsys button[data-v=fcc]').disabled = true;
+  const c = new Chart(root.querySelector('.lsF'), { x: 'ψ  (פרמטר סדר)', y: 'F(ψ) / kT', xr: [0, 1] });
+  const YMAX = 6;   // k_B T: deeper than this is too rare to measure reliably
+  const draw = () => {
+    const d = D[sys], row = d.rows[+sl.value], [c0, , c2, c3] = PAL();
+    const f = row.T / Tc[sys], near = Math.abs(f - 1) < 0.03;
+    root.querySelector('.olsT').innerHTML = `<span class="ltr">T/T<sub>c</sub> = ${f.toFixed(3)}</span>`;
+    const y = row.F.map(v => v == null || v / row.T > YMAX ? null : v / row.T);
+    const ph = row.phases || [];
+    c.set([{ x: d.psi, y, color: sys === 'bcc' ? c0 : c2, points: true, width: 2.5 },
+           { x: ph.map(q => d.psi[q.i]), y: ph.map(q => y[q.i]), color: c3, points: true, line: false, r: 7 }], { yr: [0, YMAX] });
+    const pct = w => `<span class="ltr">${Math.round(100 * w)}%</span>`;
+    let v;
+    if (ph.length === 2) {
+      const [dis, ord] = ph;
+      v = `<div class="callout"><b>שני בורות: שתי הפאזות מתקיימות יחד.</b>
+        בור האי-סדר (ψ ≈ ${dis.psi.toFixed(2)}) מחזיק ${pct(dis.w)} מהזמן, ובור הסדר (ψ ≈ ${ord.psi.toFixed(2)}) מחזיק ${pct(ord.w)}.
+        ביניהם <b>מחסום</b> של <span class="ltr">ΔF ≈ ${row.barrier_kT.toFixed(1)} k<sub>B</sub>T</span>:
+        מצבי הביניים נדירים פי <span class="ltr">e<sup>${row.barrier_kT.toFixed(1)}</sup> ≈ ${Math.exp(row.barrier_kT).toFixed(1)}</span> מתחתית הבור.
+        ${Math.abs(dis.w - ord.w) < 0.15 ? 'הבורות כמעט שווים: זו <b>טמפרטורת המעבר של הסריג הזה</b>.' : (dis.w > ord.w ? 'בור האי-סדר עמוק יותר: אנחנו מעט מעל המעבר.' : 'בור הסדר עמוק יותר: אנחנו מעט מתחת למעבר.')}
+        המחסום הוא מה שמחזיק את המערכת בפאזה הישנה כשמחממים או מקררים: <b>זה ההיסטרזיס</b>.
+        ומה שאין כאן: מצב שבו הבור פשוט זז ברציפות. הסדר "קופץ" מבור לבור, וזה מעבר <b>חד</b>.</div>`;
+    } else {
+      const m = ph[0] || { psi: 0 };
+      // brass: no second phase to split from, so the side is set by T (at Tc the well is half-way)
+      const side = sys === 'bcc' ? (Math.abs(f - 1) < 0.005 ? null : f < 1 ? 'מסודרת' : 'מופרעת')
+                                 : (m.psi > (row.cut ?? 0.5) ? 'מסודרת' : 'מופרעת');
+      v = `<div class="callout"><b>בור אחד</b>, ב-ψ ≈ ${m.psi.toFixed(2)}: ${side ? `הפאזה ה${side} לבדה.` : 'בדיוק ב-T<sub>c</sub> הבור באמצע הדרך בין סדר לאי-סדר.'} `
+        + (sys === 'bcc'
+          ? `כשמשנים את הטמפרטורה הבור <b>זז ברציפות</b> לעבר ψ = 0, ואין מחסום לעבור: לכן אין היסטרזיס, וזה מעבר <b>רציף</b>.
+             ${near ? 'כאן, ליד T<sub>c</sub>, הבור רחב ושטוח: המערכת נעה בקלות על פני טווח רחב של ψ. אלה בדיוק <b>התנודות הגדולות</b> של מעבר רציף.' : 'הזיזו את הטמפרטורה לעבר T<sub>c</sub> וראו איך הבור מתרחב ונעשה שטוח.'}`
+          : `ב-Cu₃Au רחוק מהמעבר יש רק פאזה אחת. הזיזו את הטמפרטורה לעבר <span class="ltr">T/T<sub>c</sub> ≈ 1.01–1.02</span> כדי לראות את שני הבורות.`)
+        + `</div>`;
+      if (sys === 'fcc' && m.sub > 1) v += `<p class="cap"><b>למה הבור המסודר "מחורץ"?</b> בתוך הפאזה המסודרת יש ${m.sub} תת-בורות: מצבים עם <b>גבולות אנטי-פאזה</b> בין תחומים. במודל עם שכנים ראשונים בלבד חלק מהגבולות האלה לא עולים אנרגיה, ולכן הסריג נודד ביניהם. ב-Cu₃Au האמיתי השכנים השניים נותנים להם מחיר קטן (ראו "מה חסר").</p>`;
+    }
+    const st = row.status || (row.agree ? 'ok' : 'barrier');
+    v += `<p class="cap"><b>${st === 'ok' ? '✓' : '⚠'} בדיקת ארגודיות:</b> חצי מהרפליקות התחילו מסודרות וחצי אקראיות.
+      חלק הזמן בפאזה המסודרת: <span class="ltr">${row.frac_ord_start.toFixed(2)}</span> (התחלה מסודרת) מול <span class="ltr">${row.frac_rnd_start.toFixed(2)}</span> (התחלה אקראית). `
+      + (st === 'ok' ? 'שתי הקבוצות הגיעו לאותה התפלגות, ולכן הצורה אמינה.'
+        : st === 'barrier' ? `<b>חלק מההתחלות האקראיות נשארו מופרעות</b> לאורך כל הריצה (${(row.sweeps || d.sweeps).toLocaleString()} צעדים), למרות שהפאזה המסודרת יציבה כאן: זה <b>קירור-על</b>, ועדות ישירה למחסום. הגרף מציג רק את ההתחלות המסודרות.`
+        : `שתי הקבוצות נמצאות בפאזה המסודרת, אבל ההתחלות האקראיות יצרו <b>תחומים אנטי-פאזה</b> שמורידים את ψ, ולא הספיקו להעלים אותם. זו מלכודת קינטית בתוך הפאזה המסודרת, לא המחסום בין הפאזות. הגרף מציג רק את ההתחלות המסודרות.`) + `</p>`;
+    root.querySelector('.lsverdict').innerHTML = v;
+  };
+  const pick = k => {
+    sys = k; const d = D[k]; sl.max = d.rows.length - 1;
+    sl.value = argmax(d.rows.map(r => -Math.abs(r.T / Tc[k] - 1)));      // start at the row closest to Tc
+    root.querySelectorAll('.lsys button').forEach(b => b.classList.toggle('on', b.dataset.v === k));
+    root.querySelector('.lscap').innerHTML = `${k === 'bcc' ? 'פליז β' : 'Cu₃Au'}: סריג ${d.L} (${d.N} אטומים), ${d.rows.length} טמפרטורות, 1,024 רפליקות ו-${d.sweeps.toLocaleString()} צעדי MC לכל טמפרטורה.
+      ψ הוא גודל (תמיד ≥ 0), ולכן בסריג סופי הבור של האי-סדר יושב מעט מעל 0: תנודות אקראיות של הריכוזים בתתי-הסריג, בגודל ‎~1/√N.`;
+    draw();
+  };
+  sl.oninput = draw;
+  root.querySelector('.lsys').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) pick(b.dataset.v); });
+  pick(sys);
+}
+
 const CHAPTERS = [
 // ============================================================================ 0
 { id: 'intro', group: 'פתיחה', title: 'מודל אחד, הרבה עולמות',
@@ -290,7 +435,7 @@ const CHAPTERS = [
     <p>אם הסימולציה לא הייתה איזינג, המספרים לא היו מתאימים לתוצאות הידועות של המודל:</p>
     <ul>
       <li><b>סריג ריבועי, הרכב ½:</b> פרמטר הסדר מתאים לפתרון <b>המדויק של אונסאגר</b> – למשל ψ = 0.911 מול 0.911 ב-T = 2.0.</li>
-      <li><b>סריג bcc:</b> חיתוך קומולנט בינדר נותן T<sub>c</sub> = <b>6.3544</b>, בדיוק הערך הידוע של איזינג על bcc.</li>
+      <li><b>סריג bcc:</b> חיתוך קומולנט בינדר נותן <span class="ltr">T<sub>c</sub> = 6.354 ± 0.014</span>, בהתאמה לערך הידוע של איזינג על bcc (6.3544).</li>
     </ul>
     <p>כל האימותים מפורטים בפרק "מתחת למכסה".</p>
   </div></details>
@@ -334,6 +479,7 @@ const CHAPTERS = [
   <p class="lead">האנרגיה "רוצה" סדר, האנטרופיה "רוצה" אי-סדר. הטמפרטורה היא המשקל של האנטרופיה באנרגיה החופשית
   <span class="ltr">F = E − TS</span>. ב-T<sub>c</sub> הכף מתהפכת: זה מעבר הפאזה.</p>
   ${heroHTML('הגרף של מעבר הפאזה')}
+  ${stripHTML()}
   <h2>ארבעה משטרים – לחצו על כרטיס</h2>
   <div class="limits">
     <div class="card" data-tr="0.05"><h4>אפס מוחלט</h4><div class="tt">T → 0</div><p>רק אנרגיה. <b>סדר מושלם</b>, ψ = 1. שני מצבי יסוד שקולים (איזה תת-סריג מקבל את A) – המערכת "בוחרת" אחד: <b>שבירת סימטריה ספונטנית</b>.</p></div>
@@ -355,7 +501,7 @@ const CHAPTERS = [
   ${modelBox(['שבירת סימטריה, פגמים תרמיים, סדר קצר-טווח', 'T<sub>c</sub> מדויקת בסריג ריבועי (אונסאגר)'],
      ['סגסוגות אמיתיות הן תלת-ממדיות (פרק 3)', 'אנרגיית פגם אמיתית כוללת הרפיית סריג'])}`,
   setup(root, lab) {
-    heroSetup(root, lab);
+    heroSetup(root, lab); stripSetup(root, lab);
     root.querySelectorAll('.limits .card').forEach(c => c.onclick = () => {
       const tr = +c.dataset.tr; lab.setT(tr * lab.tc(), true);
       if (tr < 0.1) lab.engine.send('order');
@@ -381,7 +527,7 @@ const CHAPTERS = [
   <div class="grid2">
     <div class="card"><h3 style="margin-top:0">B2 (CuZn) <span class="pill smooth">רציף</span></h3>
       <p>2 תתי-סריג, 2 וריאנטים שקולים (Cu "בפינה" או "במרכז"). כל שכן קרוב נמצא על תת-הסריג השני ⇒ אין תסכול.</p>
-      <p class="cap">T<sub>c</sub> במודל: 6.354 J (המחקר שלנו: 6.3544, חיתוך בינדר). ניסוי: ‎~741 K.</p></div>
+      <p class="cap">T<sub>c</sub> במודל: 6.354 J (המחקר שלנו: <span class="ltr">6.354 ± 0.014</span>, חיתוך בינדר). ניסוי: ‎~741 K.</p></div>
     <div class="card"><h3 style="margin-top:0">L1₂ (Cu₃Au) <span class="pill sharp">חד</span></h3>
       <p>4 תתי-סריג, 4 וריאנטים. ב-fcc שלושה שכנים יוצרים משולש – אי אפשר שכולם יהיו "שונים" ⇒ <b>תסכול</b>.</p>
       <p class="cap">T<sub>c</sub> במודל: ‎≈1.81 J (ספרות; המחקר שלנו מראה קפיצה סביב 1.82–1.86). ניסוי: ‎~663 K.</p></div>
@@ -422,6 +568,7 @@ const CHAPTERS = [
   <div class="charts"><div class="chartbox tall"><canvas class="g3a"></canvas></div><div class="chartbox tall"><canvas class="g3b"></canvas></div></div>
   <p class="cap">ההתפלגות P(e) בטמפרטורה שבה החום הסגולי מקסימלי. שתי פסגות = שתי פאזות מתקיימות יחד (חלק מהרפליקות מסודרות וחלק לא); המרחק ביניהן ≈ החום הכמוס. ה"מישור" שבין הפסגות ב-L=12 הוא סידורים שבהם שתי הפאזות חיות זו לצד זו עם ממשק ביניהן.</p>
   <div class="callout"><b>מבחן "החד האמיתי":</b> בסריג סופי גם מעבר רציף יכול להציג שתי פסגות. ההבחנה: כשמגדילים את הסריג, במעבר חד המרחק בין הפסגות <b>נשאר</b>, ובמעבר רציף הוא <b>מתכווץ לאפס</b>. לכן אנחנו משווים כמה גדלים.</div>
+  ${entropyHTML()}
   <h2>נסו בעצמכם <span class="pill livep">חי</span></h2>
   <p>הסימולציה מוכנה ב-Cu₃Au קצת מעל T<sub>c</sub>, מתחילה מסדר מושלם ומציגה היסטוגרמה. נסו: חמם לאט / קרר לאט ושימו לב לטמפרטורה שבה הסדר נעלם בכל כיוון.</p>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -474,6 +621,7 @@ const CHAPTERS = [
     });
     if (D.bcc) chartIn(root, '.g3a', { x: 'e / J', y: 'P(e)', title: 'bcc: פסגה אחת' }, histSer(D.bcc, [cm, c1, c0])); else noData(root, '.g3a');
     if (D.fcc_heat) chartIn(root, '.g3b', { x: 'e / J', y: 'P(e)', title: 'fcc: שתי פסגות (דו-קיום)' }, histSer(D.fcc_heat, [cm, c2])); else noData(root, '.g3b');
+    entropySetup(root);
   } },
 
 // ============================================================================ 5
@@ -497,7 +645,8 @@ const CHAPTERS = [
   <div class="charts"><div class="chartbox tall"><canvas class="f3"></canvas></div>
     <div class="card"><div class="eq">U = 1 − ⟨ψ⁴⟩ / (3⟨ψ²⟩²)</div>
     <p>מתחת ל-T<sub>c</sub> ‏U → 2/3, מעל T<sub>c</sub> ‏U → 0. בדיוק ב-T<sub>c</sub> הערך לא תלוי בגודל הסריג, ולכן <b>העקומות של גדלים שונים נחתכות</b> ב-T<sub>c</sub>.</p>
-    <table class="t"><tr><th>זוג גדלים</th><th>חיתוך</th><th>ספרות</th></tr><tbody class="btab"></tbody></table></div></div>
+    <table class="t"><tr><th>זוג גדלים</th><th>חיתוך</th><th>ספרות</th></tr><tbody class="btab"></tbody></table>
+    <p class="cap">אי-ודאות סטטיסטית של כל חיתוך: <span class="ltr">±0.014</span> (bootstrap על הרפליקות). שתי העקומות כמעט מקבילות ליד החיתוך, ולכן רעש קטן ב-U מזיז אותו הרבה.</p></div></div>
   <h2>מעריכים קריטיים ואוניברסליות</h2>
   <div class="eq">ψ ∝ (T<sub>c</sub>−T)<sup>β</sup>     C ∝ |t|<sup>−α</sup>     χ ∝ |t|<sup>−γ</sup>     ξ ∝ |t|<sup>−ν</sup></div>
   <table class="t"><tr><th>מחלקה</th><th>β</th><th>γ</th><th>ν</th><th>α</th><th>דוגמאות</th></tr>
@@ -545,6 +694,7 @@ const CHAPTERS = [
       <div class="callout lverdict"></div>
     </div>
   </div>
+  ${landscapeHTML()}
   <h2>למה ב-B2 אין איבר מעוקב וב-L1₂ יש?</h2>
   <div class="grid2">
     <div class="card"><h3 style="margin-top:0">B2: η → −η</h3><p>להחליף את שני תתי-הסריג (Cu בפינות ↔ Cu במרכז) נותן מצב שקול בדיוק. לכן F(η) = F(−η), וכל חזקה אי-זוגית אסורה: <b>b = 0 ⇒ רציף</b>.</p></div>
@@ -572,6 +722,7 @@ const CHAPTERS = [
         : `<b>b > 0 ⇒ מעבר מסדר ראשון</b>מופיע מינימום שני, והוא הופך לעמוק יותר ב-T₁ = T₀ + b²/(4ac) = ${T1.toFixed(3)}. η <b>קופץ</b> מ-0 ל-${(b / 2).toFixed(2)}. בין שני המינימומים יש מחסום ⇒ היסטרזיס.`;
     };
     lT.oninput = lb.oninput = draw;
+    landscapeSetup(root);
     root.querySelector('.lB2').onclick = () => { lb.value = 0; draw(); };
     root.querySelector('.lL12').onclick = () => { lb.value = 1.2; draw(); };
     root.querySelector('.lplay').onclick = () => {
@@ -718,8 +869,8 @@ const CHAPTERS = [
     <tr><td>ללא אינטראקציות (J=0): מגנטיזציה</td><td>tanh(h/T)</td><td>tanh(h/T)</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: ψ(T=2.0) (Onsager/Yang)</td><td class="num">0.911</td><td class="num">0.911</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: אנרגיה (GPU, L=64)</td><td class="num">−1.7463</td><td class="num">−1.7456</td><td class="ok">✓</td></tr>
-    <tr><td>3D קובי פשוט: T<sub>c</sub> מחיתוך בינדר</td><td class="num">4.5115</td><td class="num">4.5115</td><td class="ok">✓</td></tr>
-    <tr><td>bcc (פליז β): T<sub>c</sub> מחיתוך בינדר</td><td class="num">6.3544</td><td class="num">6.3544</td><td class="ok">✓</td></tr>
+    <tr><td>3D קובי פשוט: T<sub>c</sub> מחיתוך בינדר (L=16×24)</td><td class="num">4.511</td><td class="num">4.5115</td><td class="ok">✓</td></tr>
+    <tr><td>bcc (פליז β): T<sub>c</sub> מחיתוך בינדר</td><td class="num">6.354 ± 0.014</td><td class="num">6.3544</td><td class="ok">✓</td></tr>
     <tr><td>fcc ¼ (Cu₃Au): מעבר חד עם היסטרזיס</td><td class="num">1.82–1.86</td><td class="num">1.81 ± 0.03</td><td class="ok">✓</td></tr>
     <tr><td>GPU מול CPU: אותה דינמיקה</td><td class="num">0.083</td><td class="num">0.089</td><td class="ok">✓</td></tr></table>
   <h2>4. חשיבה ביקורתית: מה השתבש, ואיך גילינו</h2>
@@ -727,6 +878,9 @@ const CHAPTERS = [
   <div class="callout warn"><b>האטה קריטית בסריג גדול.</b> בסריג 96×96 חיתוך בינדר יצא 2.308 במקום 2.269 – הסטייה <b>גדלה</b> עם הסריג, הפוך מהצפוי. האבחנה: ליד T<sub>c</sub> זמן הרלקסציה גדל כמו L², והריצה הייתה קצרה מדי. <b>תיקון:</b> ריצה ארוכה פי 7.5 משני הכיוונים. <span class="sqfix"></span>
   <br><b>הלקח:</b> בלי ערך מדויק להשוואה היינו מדווחים על T<sub>c</sub> = 2.31 בביטחון.</div>
   <div class="callout warn"><b>ψ בקירור של fcc.</b> גבולות אנטי-פאזה "חינמיים" במודל שכנים-ראשונים ⇒ ψ נמוך למרות שהאנרגיה כמעט מושלמת. <b>מסקנה:</b> להשתמש באנרגיה כמדד להיסטרזיס.</div>
+  <div class="callout warn"><b>דיוק מדומה.</b> חיתוך בינדר בין L=12 ל-L=16 יצא 6.3544, בדיוק כמו בספרות. הערכת שגיאה (bootstrap על הרפליקות) נותנת <span class="ltr">±0.014</span>,
+  וריצה חוזרת עם מנוע אחר נתנה <span class="ltr">6.33 ± 0.01</span>. כלומר ההתאמה בארבע ספרות הייתה במזל, והדיוק האמיתי הוא כ-0.2%. <b>הלקח:</b> מספר בלי פס שגיאה לא אומר כמה לסמוך עליו.</div>
+  <div class="callout"><b>מנוע מקבילי: איך בדקנו שלא שבר כלום.</b> כדי לנצל את ה-GPU, כל הטמפרטורות רצות עכשיו יחד (כל רפליקה עם טמפרטורה משלה). עם אותו seed, הרפליקות נותנות תוצאה <b>זהה עד הספרה האחרונה</b> למנוע הקודם, והתחלה מסודרת ואקראית מסכימות.</div>
   <div class="callout"><b>כיוון שנבדק ונזנח: אפקט מפמבה.</b> בדקנו אם מגנט חם מגיע לשיווי משקל מהר יותר מפושר (סריגים 32–128, עד 4,096 רפליקות). לא נמצא אפקט מובהק, והיתרון של התחלה ליד T<sub>c</sub> הוא אפקט גודל-סופי. הכיוון נזנח כי מפמבה אינו מעבר פאזה. (הקוד בארכיון.)</div>
   <h2>5. כלים</h2>
   <table class="t"><tr><th>שלב</th><th>כלי</th></tr>

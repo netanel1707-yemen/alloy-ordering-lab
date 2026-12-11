@@ -17,3 +17,6 @@ desktop.ini
 .vscode/
 .idea/
 .claude/
+
+# backups
+research/*_backup.py

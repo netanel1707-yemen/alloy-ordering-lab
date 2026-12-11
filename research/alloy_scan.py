@@ -7,6 +7,10 @@ heat   : start perfectly ordered at the lowest T, step UP in T, carrying the con
 cool   : start random at the highest T, step DOWN in T, carrying the configuration
 indep  : every T independent; half the replicas start ordered, half random
          (shows both phases / double peaks near a first-order transition)
+pheat / pcool / pindep : ALL temperatures run at once in one GPU launch (fills the GPU).
+         pheat = every T starts ordered, pcool = every T starts random,
+         pindep = half ordered / half random at every T. Same statistics as running each T
+         separately from that start; no configuration is carried from one T to the next.
 
 Saves raw samples to <tag>.npz: T, E[nT, R, nmeas], PSI[nT, R, nmeas] (+ metadata),
 and prints a summary table: <e>, C, <psi>, chi, Binder U.
@@ -46,6 +50,27 @@ def run(kind, L, xA, J, Ts, mode, R=512, n_eq=800, n_meas=100, every=4, seed=1, 
     E = np.empty((len(Ts), R, n_meas))
     PSI = np.empty((len(Ts), R, n_meas))
     sim = None
+    if mode in ("pheat", "pcool", "pindep"):
+        nT = len(Ts)
+        start = {"pheat": ["ordered"] * R, "pcool": ["random"] * R,
+                 "pindep": ["ordered"] * (R // 2) + ["random"] * (R - R // 2)}[mode]
+        sim = AlloyGPU(lat, J, xA, R * nT, seed, init=start * nT)
+        Trep = np.repeat(Ts, R)                       # replica r -> temperature Ts[r // R]
+        t0 = time.time()
+        sim.sweeps(Trep, n_eq)
+        for m in range(n_meas):
+            sim.sweeps(Trep, every)
+            e, p = sim.measure()
+            E[:, :, m] = e.reshape(nT, R)
+            PSI[:, :, m] = p.reshape(nT, R)
+        if verbose:
+            for k, T in enumerate(Ts):
+                e, p = E[k].ravel(), PSI[k].ravel()
+                print(f"  T={T:7.4f}  <e>={e.mean():+.5f}  C={lat.N*e.var()/T**2:8.3f}  "
+                      f"<psi>={p.mean():.4f}  chi={lat.N*p.var()/T:9.3f}  "
+                      f"U={1-np.mean(p**4)/(3*np.mean(p**2)**2):.4f}", flush=True)
+            print(f"  all {nT} temperatures together: {time.time()-t0:.1f}s", flush=True)
+        return lat, Ts, E, PSI
     if mode == "heat":
         sim = AlloyGPU(lat, J, xA, R, seed, init="ordered")
     elif mode == "cool":
