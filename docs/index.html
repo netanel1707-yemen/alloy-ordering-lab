@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alloy Ordering Lab – מעברי סדר–אי-סדר בסגסוגות</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --ink:#e8ecf4; --muted:#93a0b8; --a:#e0a458; --b:#5b8def; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg);
+         color:var(--ink); font-family:"Segoe UI", "Assistant", system-ui, sans-serif; }
+  main { max-width:680px; padding:48px 40px; background:var(--card); border-radius:20px;
+         box-shadow:0 20px 60px rgba(0,0,0,.35); text-align:center; }
+  h1 { margin:0 0 8px; font-size:2rem; letter-spacing:.3px; }
+  p { color:var(--muted); line-height:1.7; font-size:1.05rem; }
+  canvas { margin:24px auto 8px; display:block; border-radius:12px; }
+  .tag { display:inline-block; margin-top:12px; padding:6px 14px; border-radius:999px;
+         background:rgba(224,164,88,.12); color:var(--a); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alloy Ordering Lab</h1>
+  <p>מעבדה וירטואלית למעברי פאזה מסוג סדר–אי-סדר בסגסוגות:<br>
+     למה מעבר אחד <b>חלק</b> ואחר <b>חד</b>?</p>
+  <canvas id="c" width="240" height="240" aria-label="הדגמה: סגסוגת מסתדרת לתבנית לוח שחמט"></canvas>
+  <span class="tag">בבנייה – הסימולציה המלאה תעלה כאן</span>
+</main>
+<script>
+// Small live teaser: 2D alloy (Ising antiferromagnet, Kawasaki swaps) ordering into a checkerboard.
+const L = 24, c = document.getElementById('c'), g = c.getContext('2d'), px = c.width / L;
+let s = new Int8Array(L * L).map((_, i) => (i % 2 ? 1 : -1));
+for (let i = s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+const at = (x, y) => s[((y + L) % L) * L + ((x + L) % L)];
+const nb = (x, y) => at(x + 1, y) + at(x - 1, y) + at(x, y + 1) + at(x, y - 1);
+let T = 4.0, resetPending = false;
+function step() {
+  for (let k = 0; k < 400; k++) {
+    const x = Math.floor(Math.random() * L), y = Math.floor(Math.random() * L);
+    const d = [[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random() * 4)];
+    const x2 = (x + d[0] + L) % L, y2 = (y + d[1] + L) % L, a = at(x, y), b = at(x2, y2);
+    if (a === b) continue;
+    // H = J * sum s_i s_j with J = +1 (unlike atoms attract). The 1-2 bond is unchanged by the swap.
+    const dE = (b - a) * (nb(x, y) - b) + (a - b) * (nb(x2, y2) - a);
+    if (dE <= 0 || Math.random() < Math.exp(-dE / T)) { s[y * L + x] = b; s[y2 * L + x2] = a; }
+  }
+  T = Math.max(0.8, T * 0.997);
+  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+    g.fillStyle = at(x, y) > 0 ? '#e0a458' : '#5b8def';
+    g.fillRect(x * px, y * px, px - 1, px - 1);
+  }
+  if (T <= 0.8 && !resetPending) { resetPending = true; setTimeout(() => { T = 4.0; resetPending = false; }, 3000); }
+  requestAnimationFrame(step);
+}
+step();
+</script>
+</body>
+</html>
