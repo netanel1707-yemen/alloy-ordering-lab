@@ -102,6 +102,45 @@ function ENGINE_WORKER() {
   const HIST_MAX = 4000, HISTE_MAX = 3000;
   let scan = null;
 
+  // ------------------------------------------------------------ local phase of every site
+  // Is the neighbourhood of a site ordered (and in which variant), or is it the disordered solid solution?
+  // Count the minority atoms on each sublattice around the site (the site + shells 1 and 2, then summed
+  // once more over shell 1, about 50-250 sites), and compare with the perfect ordered pattern:
+  // psi_loc = (mean occupancy of the m most-occupied sublattices - mean of the rest) / (the same for perfect order).
+  // psi_loc > 0.5: ordered, variant = which sublattice(s) the minority prefers. Otherwise: solid solution.
+  let phaseBuf = null, cntBuf = null, totBuf = null, ordFrac = 0, lastPhase = 0, phaseOn = false;
+  const PAIR = [[-1, 0, 1, 2], [0, -1, 3, 4], [1, 3, -1, 5], [2, 4, 5, -1]];     // two of four sublattices -> variant 0..5
+  function localPhase() {
+    const k = lat.nsub, minor = xA <= 0.5 ? 1 : -1, xm = Math.min(xA, 1 - xA);
+    const m = Math.max(1, Math.min(k - 1, Math.round(xm * k)));
+    const ideal = Math.min(1, xm * k / m) - Math.max(0, (xm * k - m) / (k - m));
+    if (!phaseBuf || phaseBuf.length !== N) { phaseBuf = new Uint8Array(N); cntBuf = new Float32Array(N * k); totBuf = new Float32Array(N * k); }
+    const sub = lat.sub, n1 = lat.nbr[0], n2 = lat.nbr[1];
+    cntBuf.fill(0); totBuf.fill(0);
+    for (let i = 0; i < N; i++) {
+      const b = i * k;
+      totBuf[b + sub[i]]++; if (s[i] === minor) cntBuf[b + sub[i]]++;
+      for (const nb of [n1, n2]) { if (!nb) continue; const o = i * nb.z;
+        for (let a = 0; a < nb.z; a++) { const j = nb.t[o + a]; totBuf[b + sub[j]]++; if (s[j] === minor) cntBuf[b + sub[j]]++; } }
+    }
+    const c = new Float64Array(k), tt = new Float64Array(k), idx = [...Array(k).keys()];
+    let nOrd = 0;
+    for (let i = 0; i < N; i++) {
+      for (let q = 0; q < k; q++) { c[q] = cntBuf[i * k + q]; tt[q] = totBuf[i * k + q]; }
+      const o = i * n1.z;
+      for (let a = 0; a < n1.z; a++) { const j = n1.t[o + a] * k; for (let q = 0; q < k; q++) { c[q] += cntBuf[j + q]; tt[q] += totBuf[j + q]; } }
+      for (let q = 0; q < k; q++) c[q] = tt[q] ? c[q] / tt[q] : 0;
+      idx.sort((a, b) => c[b] - c[a]);
+      let top = 0, rest = 0;
+      for (let r = 0; r < k; r++) { if (r < m) top += c[idx[r]]; else rest += c[idx[r]]; }
+      const psi = (top / m - rest / (k - m)) / ideal;
+      let v = 0;
+      if (psi > 0.5) { v = 1 + (m === 1 ? idx[0] : PAIR[idx[0]][idx[1]]); nOrd++; }
+      phaseBuf[i] = v;
+    }
+    ordFrac = nOrd / N;
+  }
+
   function fieldSum(nb, i) {
     const z = nb.z, t = nb.t, o = i * z; let a = 0;
     for (let k = 0; k < z; k++) a += s[t[o + k]];
@@ -139,7 +178,7 @@ function ENGINE_WORKER() {
     seed(p.seed ?? 12345);
     lat = (p.lattice === 'square' || p.lattice === 'triangular') ? build2D(p.lattice, p.L) : buildCubic(p.lattice, p.L);
     N = lat.N; xA = p.xA; nA = Math.round(xA * N); xA = nA / N;
-    J1 = p.J1 ?? 1; J2 = p.J2 ?? 0; T = p.T ?? 2; local = !!p.local;
+    J1 = p.J1 ?? 1; J2 = p.J2 ?? 0; T = p.T ?? 2; local = !!p.local; phaseOn = !!p.phaseOn; lastPhase = 0;
     s = new Int8Array(N);
     (p.init === 'ordered' ? orderedConfig : randomConfig)();
     computeOrderNorm(); recompute();
@@ -200,7 +239,12 @@ function ENGINE_WORKER() {
     if (!lat) return;
     const o = observables();
     const msg = { type: 'state', t, T, ...o, running, ramp, id: cmdId };
-    if (withSpins) msg.spins = s.slice();
+    if (withSpins) {
+      msg.spins = s.slice();
+      const now = performance.now();
+      if (now - lastPhase > 150 || !running) { localPhase(); lastPhase = now; if (phaseOn) msg.phase = phaseBuf.slice(); }
+      msg.ordFrac = ordFrac;
+    }
     postMessage(msg);
   }
 
@@ -233,6 +277,7 @@ function ENGINE_WORKER() {
         if ('T' in m) T = m.T; if ('J1' in m) { J1 = m.J1; } if ('J2' in m) J2 = m.J2;
         if ('local' in m) local = m.local; if ('speed' in m) speed = m.speed;
         if ('ramp' in m) ramp = m.ramp; if ('id' in m) cmdId = m.id;
+        if ('phaseOn' in m) { phaseOn = m.phaseOn; lastPhase = 0; }
         if ('Tlo' in m) Tmin = m.Tlo; if ('Thi' in m) Tmax = m.Thi;
         if ('T' in m && scan) { scan = null; postMessage({ type: 'scanCancelled' }); }
         send(false); break;

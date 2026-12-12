@@ -28,6 +28,7 @@ function kelvin(lattice, x) {
 const INTERP = {
   species: { A: 'אטום A (Cu)', B: 'אטום B (Zn / Au)' },
   domain: { A: 'מיעוט, צבוע לפי תת-סריג', B: 'רוב (חיוור)' },
+  phase: { A: 'פאזה מסודרת (כל צבע = תחום אחר)', B: 'תמיסה מוצקה (מופרעת)' },
   spin: { A: 'ספין ↑', B: 'ספין ↓' },
   gas: { A: 'מולקולה', B: 'אתר ריק' },
 };
@@ -43,10 +44,11 @@ class Lab {
           <div class="seg" data-k="color" title="איך לצבוע את האתרים">
             <button data-v="species" class="on">אטומים</button>
             <button data-v="domain">תחומים</button>
+            <button data-v="phase" title="כל אזור מסודר בצבע של התחום שלו; התמיסה המוצקה (המופרעת) חיוורת">פאזות</button>
             <button data-v="spin" hidden>ספינים</button>
             <button data-v="gas" hidden>גז סריג</button>
           </div>
-          <div class="seg only3d" data-k="hide"><button data-v="0" class="on">הכול</button><button data-v="1">רק המיעוט</button></div>
+          <div class="seg only3d" data-k="hide"><button data-v="0" class="on">הכול</button><button data-v="1">רק המיעוט</button><button data-v="2" title="מסתיר את התמיסה המוצקה: נשארים רק הגרעינים המסודרים">בלי התמיסה המוצקה</button></div>
         </div>
         <span class="live off">⏸ מושהה</span>
         <div class="legend"><span class="lgA" style="--c:var(--A)"></span><span class="lgB" style="--c:var(--B)"></span></div>
@@ -60,7 +62,7 @@ class Lab {
           <div title="צעדי מונטה קרלו: ניסיון החלפה אחד לכל אטום"><label>זמן (MCS)</label><b class="rt">0</b></div>
         </div>
         <p class="perfnote cap" hidden></p>
-        <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> <span class="kel"></span></div>
+        <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> · <span title="איזה חלק מהאטומים יושב באזור מסודר (ולא בתמיסה המוצקה). נמדד מהסביבה של כל אטום">פאזה מסודרת <b class="rof">–</b></span> <span class="kel"></span></div>
         <div class="tmap" title="מפת המעבר: עקומת שיווי המשקל של המערכת הזו, והמקום של הסימולציה עליה">
           <div class="tmap-head"><b>מפת המעבר</b><span class="tmap-type"></span></div>
           <div class="tmap-box"><canvas class="cmap"></canvas></div>
@@ -139,7 +141,7 @@ class Lab {
       if (k === 'start' || k === 'ramp') return;
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       if (k === 'color') this.setColor(v);
-      if (k === 'hide') { this.r3.hideMajority = v === '1'; this.draw(); }
+      if (k === 'hide') { this.r3.hide = +v; if (v === '2' && this.r3.mode !== 'phase') this.clickSeg('color', 'phase'); this.draw(); }
       if (k === 'tab') this.setTab(v);
     }));
     q('.bplay').onclick = () => this.running ? this.pause() : this.run();
@@ -162,14 +164,14 @@ class Lab {
 
   defaultsFor(lat) {
     return {
-      square: { L: 48, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 12, xA: 0.5 },
-      bcc: { L: 10, xA: 0.5 }, fcc: { L: 8, xA: 0.25 },
+      square: { L: 48, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 16, xA: 0.5 },
+      bcc: { L: 16, xA: 0.5 }, fcc: { L: 12, xA: 0.25 },
     }[lat];
   }
 
   fillSelects() {
     const q = this.q, lat = this.p.lattice;
-    const Ls = { square: [16, 24, 32, 48, 64, 96], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16], bcc: [6, 8, 10, 12, 14], fcc: [4, 6, 8, 10] }[lat];
+    const Ls = { square: [16, 24, 32, 48, 64, 96], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20] }[lat];
     const Xs = { square: [[0.5, '1/2 (AB)'], [0.4, '0.40'], [0.3, '0.30']], triangular: [[1 / 3, '1/3'], [0.5, '1/2']],
       sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']] }[lat];
     q('.selLat').value = lat;
@@ -196,12 +198,12 @@ class Lab {
 
   load(preset) {
     const { autorun, color, tab, reload, Tr, task, ...rest } = preset;
-    this._ema = null; this._nf = 0; this.rampDir = 0; if (this.el) { this.rampUI(); this.note(''); }
+    this._ema = null; this._nf = 0; this.rampDir = 0; this.looping = null; this.loopPts = null; this.phase = null; if (this.r3) this.r3.lastPhase = null; if (this.el) { this.rampUI(); this.note(''); }
     Object.assign(this.p, rest);
     const tc = this.tc();
     if (Tr !== undefined) this.p.T = Tr * tc;
     this.pause(); this.mps = null; this._pt = null;      // speed differs between lattices
-    this.engine.init({ ...this.p });
+    this.engine.init({ ...this.p, phaseOn: this.r3 && this.r3.mode === 'phase' });
     this.fillSelects(); this.resetSeries(); this.scanPts = [];
     this.updateTSlider();
   }
@@ -221,16 +223,17 @@ class Lab {
     m.style.display = tcRefFor(this.p) ? '' : 'none';
   }
   setT(T, moveSlider) {
-    this.rampDir = 0; this.rampUI(); this.note('');
+    this.rampDir = 0; this.rampUI(); this.note(''); this.looping = null;
     if (this.scanning) this.scanEnd('הסריקה בוטלה (שיניתם טמפרטורה)');
     this.p.T = T; this.engine.send('set', { T, ramp: 0, id: this.nextId() }); this.ehist = [];
     if (moveSlider) this.updateTSlider(); else this.q('.oT').textContent = T.toFixed(3);
   }
-  ramp(dir) {
+  ramp(dir, opt = {}) {
+    if (!opt.loop) this.looping = null;           // a slow heat / cool pressed by hand ends a running loop
     // full sweep of the range in ~ 1500 MCS
     // the ramp stops at the ends of the temperature slider
     if (this.scanning) this.scanEnd('הסריקה בוטלה');
-    const lo = 0.02 * this.tc(), hi = this.tMax(), eps = 1e-3 * (hi - lo);
+    const lo = opt.lo ?? 0.02 * this.tc(), hi = opt.hi ?? this.tMax(), eps = 1e-3 * (hi - lo);
     // already at the end of the scale in this direction: say so instead of silently doing nothing
     if ((dir < 0 && this.p.T <= lo + eps) || (dir > 0 && this.p.T >= hi - eps)) {
       this.rampDir = 0; this.rampUI();
@@ -239,18 +242,50 @@ class Lab {
       return;
     }
     // a full sweep of the slider takes ~25 s on screen, and never fewer than 4000 MCS (quasi-static)
-    const mcs = Math.max(4000, 25 * (this.mps || 1000));
+    const mcs = opt.mcs ?? Math.max(4000, 25 * (this.mps || 1000));
     const rate = dir * (hi - lo) / mcs;
     this.rampDir = dir; this.rampUI(); this.note('');
     this.engine.send('set', { ramp: rate, Tlo: lo, Thi: hi, id: this.nextId() }); this.run();
   }
   nextId() { return (this.cmdId = (this.cmdId || 0) + 1); }
   note(t) { const n = this.q('.rampnote'); if (!n) return; n.textContent = t; n.hidden = !t; }
+
+  // ---- hysteresis loop: start ordered at 0.8·Tc, heat slowly to 1.25·Tc, then cool back to 0.8·Tc.
+  // Both legs run at the same rate; psi and the ordered fraction are recorded on the way up and on the way down.
+  loop() {
+    if (!tcRefFor(this.p)) return;
+    const tc = this.tc(), lo = 0.8 * tc, hi = 1.25 * tc, mcs = Math.max(3000, 14 * (this.mps || 1000));
+    this.engine.send('order'); this.resetSeries(); this.setT(lo, true);
+    this.looping = { lo, hi, mcs, leg: 1 }; this.loopPts = []; this.loopResult = null;
+    this.run(); this.ramp(+1, { lo, hi, mcs, loop: true });
+    this.note('🔁 לולאה: מחממים לאט עד 1.25·Tc (חלק 1 מתוך 2)…');
+  }
+  loopTick(m) {
+    if (m.id !== this.cmdId || m.ordFrac === undefined) return;      // only replies to the current leg
+    this.loopPts.push([m.T / this.tc(), m.psi, m.ordFrac, this.looping.leg]);
+  }
+  loopNext() {
+    const L = this.looping;
+    if (L.leg === 1) { L.leg = 2; this.ramp(-1, { lo: L.lo, hi: L.hi, mcs: L.mcs, loop: true }); this.note('🔁 לולאה: מקררים באותו קצב חזרה ל-0.8·Tc (חלק 2 מתוך 2)…'); return; }
+    this.looping = null;
+    // where did the ordered fraction pass 1/2 on each leg?
+    const cross = (leg, down) => { const P = this.loopPts.filter(p => p[3] === leg);
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i];
+        if (down ? (a[2] >= 0.5 && b[2] < 0.5) : (a[2] < 0.5 && b[2] >= 0.5)) return a[0] + (0.5 - a[2]) * (b[0] - a[0]) / (b[2] - a[2]); }
+      return null; };
+    const th = cross(1, true), tco = cross(2, false);
+    this.loopResult = { th, tco, width: th != null && tco != null ? th - tco : null };
+    const f = v => v.toFixed(2);
+    this.note(th == null ? 'הלולאה הסתיימה, אבל הסדר לא נעלם בחימום עד 1.25·Tc.'
+      : tco == null ? `הלולאה הסתיימה: בחימום הסדר נעלם ב-T/Tc ≈ ${f(th)}, ובקירור הוא לא חזר עד 0.8·Tc – קירור-על חזק.`
+      : `הלולאה הסתיימה: בחימום הסדר נעלם ב-T/Tc ≈ ${f(th)}, ובקירור חזר ב-T/Tc ≈ ${f(tco)}. רוחב הלולאה ≈ ${f(Math.max(0, th - tco))}·Tc.`);
+    window.dispatchEvent(new CustomEvent('labloop', { detail: this }));
+  }
   // the slow heat / cool button stays pressed while the ramp runs
   rampUI() { this.q('.bheat').classList.toggle('on', this.rampDir > 0); this.q('.bcool').classList.toggle('on', this.rampDir < 0);
     this.q('.bheat').setAttribute('aria-pressed', this.rampDir > 0); this.q('.bcool').setAttribute('aria-pressed', this.rampDir < 0); }
   run() { this.running = true; this.engine.send('run'); this.ui(); }
-  pause() { if (this.rampDir) this.engine.send('set', { ramp: 0, id: this.nextId() }); this.rampDir = 0; this.rampUI(); this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
+  pause() { this.looping = null; if (this.rampDir) this.engine.send('set', { ramp: 0, id: this.nextId() }); this.rampDir = 0; this.rampUI(); this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
   scanEnd(msg) { this.scanning = false; this.q('.scanstat').textContent = msg; }
   ui() {
     const b = this.q('.bplay'); b.textContent = this.running ? '⏸ השהה' : '▶ הפעל';
@@ -260,19 +295,24 @@ class Lab {
     this.r2.mode = v; this.r3.mode = v;
     const I = INTERP[v]; this.q('.lgA').textContent = I.A; this.q('.lgB').textContent = I.B;
     this.q('.legend').style.display = v === 'domain' ? 'none' : '';
+    const rgb = c => `rgb(${c.join(',')})`;
+    this.q('.lgA').style.setProperty('--c', v === 'phase' ? rgb(PALETTE.vars[0]) : 'var(--A)');
+    this.q('.lgB').style.setProperty('--c', v === 'phase' ? rgb(PALETTE.sol) : 'var(--B)');
+    this.engine.send('set', { phaseOn: v === 'phase' });
+    if (v !== 'phase' && this.r3.hide === 2) this.clickSeg('hide', '0');
     this.draw();
   }
   setTab(v) {
     this.tab = v; this.q('.scanbtns').style.display = v === 'scan' ? '' : 'none'; this.drawCharts();
   }
-  resetSeries() { this.series = []; this.ehist = []; }
+  resetSeries() { this.series = []; this.ehist = []; if (!this.looping) this.loopPts = null; }
 
   scan(dir) {
     const tc = this.tc(), n = 16, lo = 0.55 * tc, hi = 1.5 * tc;
     const Ts = [...Array(n).keys()].map(k => lo + (hi - lo) * k / (n - 1));
     if (dir === 'cool') Ts.reverse();
     const N = this.info ? this.info.N : 2000, neq = N > 3000 ? 250 : 400, nmeas = N > 3000 ? 300 : 500;
-    this.scanPts = []; this.scanDir = dir; this.rampDir = 0; this.rampUI(); this.note('');
+    this.scanPts = []; this.scanDir = dir; this.rampDir = 0; this.rampUI(); this.note(''); this.looping = null;
     if (dir === 'cool') this.engine.send('randomize');
     this.engine.send('scan', { Ts, neq, nmeas, start: dir === 'heat' ? 'ordered' : 'random' });
     this.running = true; this.scanning = true; this.ui();
@@ -282,7 +322,7 @@ class Lab {
   // ------------------------------------------------------------------ messages
   onMsg(m) {
     if (m.type === 'init') {
-      this.info = m; const d3 = m.dim === 3;
+      this.info = m; const d3 = m.dim === 3; this.phase = null; if (this.r3) this.r3.lastPhase = null;
       this.q('.c2d').style.display = d3 ? 'none' : ''; this.q('.c3d').style.display = d3 ? '' : 'none';
       this.el.querySelectorAll('.only3d').forEach(e => e.style.display = d3 ? '' : 'none');
       (d3 ? this.r3 : this.r2).setLattice(m);
@@ -305,8 +345,12 @@ class Lab {
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       // the ramp reached the end of the scale (the engine stopped it); replies to older commands are ignored
       if (this.rampDir && m.id === this.cmdId && m.ramp === 0) {
-        this.note(this.rampDir > 0 ? 'החימום האיטי הגיע לסוף הסקאלה (2.2·Tc).' : 'הקירור האיטי הגיע לתחתית הסקאלה (0.02·Tc).');
-        this.rampDir = 0; this.rampUI(); }
+        const d = this.rampDir; this.rampDir = 0; this.rampUI();
+        if (this.looping) this.loopNext();
+        else this.note(d > 0 ? 'החימום האיטי הגיע לסוף הסקאלה (2.2·Tc).' : 'הקירור האיטי הגיע לתחתית הסקאלה (0.02·Tc).'); }
+      if (m.phase) this.phase = m.phase;
+      if (m.ordFrac !== undefined) this.q('.rof').textContent = Math.round(m.ordFrac * 100) + '%';
+      if (this.looping) this.loopTick(m);
       if (m.spins) { this.spins = m.spins; this.draw(); }
       (this.listeners || []).forEach(f => f(m, this));
       window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
@@ -331,7 +375,7 @@ class Lab {
   draw() {
     if (!this.info || !this.spins) return;
     const t0 = performance.now();
-    (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins);
+    (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins, this.phase);
     if (this.info.dim === 3 && this.running) this.perfGuard(performance.now() - t0);
   }
   // slow computer: if drawing the 3D lattice keeps taking > 45 ms a frame, step down to the next smaller lattice (once per size)
@@ -379,8 +423,12 @@ class Lab {
       ser.push({ x: ref.main.x, y: ref.main.y, color: col, width: 2 });
       if (ref.alt) ser.push({ x: ref.alt.x, y: ref.alt.y, color: col, width: 1.5, dash: [4, 3] });
     }
-    const S = this.series.slice(-300);
-    if (S.length > 1) ser.push({ x: S.map(r => r[1] / tc), y: S.map(r => r[3]), color: muted, width: 1.2 });
+    const S = this.series.slice(-300), LP = this.loopPts;
+    if (LP && LP.length > 1) {          // a hysteresis loop: the way up and the way down in two colours
+      const up = LP.filter(p => p[3] === 1), dn = LP.filter(p => p[3] === 2);
+      if (up.length > 1) ser.push({ x: up.map(p => p[0]), y: up.map(p => p[1]), color: bad, width: 2 });
+      if (dn.length > 1) ser.push({ x: dn.map(p => p[0]), y: dn.map(p => p[1]), color: css('--s1'), width: 2 });
+    } else if (S.length > 1) ser.push({ x: S.map(r => r[1] / tc), y: S.map(r => r[3]), color: muted, width: 1.2 });
     const st = this.st;
     if (st) ser.push({ x: [st.T / tc], y: [st.psi], color: good, points: true, line: false, r: 6 });
     const regions = known ? [{ x0: 0, x1: 1, color: css('--A'), alpha: .08, label: 'מסודרת', y: 0.5 }, { x0: 1, x1: 2.2, color: css('--B'), alpha: .05, label: 'מופרעת', y: 0.5 }] : [];
@@ -392,7 +440,8 @@ class Lab {
     else {
       const f = st ? st.T / tc : null, where = f === null ? '' : (Math.abs(f - 1) < 0.03 ? '<b>ממש על המעבר</b> – כאן התנודות הכי גדולות' : f < 1 ? 'מתחת למעבר: <b>פאזה מסודרת</b>' : 'מעל המעבר: <b>פאזה מופרעת</b>');
       cap = (where ? '🟢 אתם כאן: ' + where + '. ' : '') +
-        (ref ? `הקו: שיווי משקל (${ref.src})${ref.alt ? `, המקווקו: ${ref.altName} – הפער ביניהם הוא היסטרזיס` : ''}. האפור: המסלול שלכם.` : 'האפור: המסלול שלכם.');
+        (ref ? `הקו: שיווי משקל (${ref.src})${ref.alt ? `, המקווקו: ${ref.altName} – הפער ביניהם הוא היסטרזיס` : ''}. ` : '') +
+        (LP && LP.length > 1 ? 'הלולאה שלכם: <b style="color:var(--bad)">אדום – בחימום</b>, <b style="color:var(--s1)">כחול – בקירור</b>.' : 'האפור: המסלול שלכם.');
     }
     this.q('.tmap-cap').innerHTML = cap;
   }

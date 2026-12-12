@@ -11,14 +11,15 @@
   const root = document.documentElement;
   const urlSkin = (location.search.match(/[?&]skin=(forge|classic)/) || [])[1];
   let skin = urlSkin || localStorage.getItem('skin') || 'forge';
-  const CLASSIC_PAL = { A: PALETTE.A.slice(), B: PALETTE.B.slice(), dom: PALETTE.dom.map(c => c.slice()), faint: PALETTE.faint.slice() };
+  const CLASSIC_PAL = { A: PALETTE.A.slice(), B: PALETTE.B.slice(), dom: PALETTE.dom.map(c => c.slice()), faint: PALETTE.faint.slice(), vars: PALETTE.vars.map(c => c.slice()), sol: PALETTE.sol.slice() };
   // copper, gold; ordered domains in metal colours (copper, gold, verdigris patina, tin); the rest dark iron
-  const FORGE_PAL = { A: [205, 104, 62], B: [242, 197, 92], dom: [[214, 110, 64], [242, 197, 92], [86, 170, 150], [190, 198, 210]], faint: [88, 76, 68] };
+  const FORGE_PAL = { A: [205, 104, 62], B: [242, 197, 92], dom: [[214, 110, 64], [242, 197, 92], [86, 170, 150], [190, 198, 210]], faint: [88, 76, 68],
+    vars: [[214, 110, 64], [242, 197, 92], [86, 170, 150], [190, 198, 210], [196, 72, 72], [96, 140, 200]], sol: [92, 80, 72] };
 
   function applySkin(rerender) {
     root.dataset.skin = skin;
     const P = skin === 'forge' ? FORGE_PAL : CLASSIC_PAL;
-    PALETTE.A = P.A.slice(); PALETTE.B = P.B.slice(); PALETTE.dom = P.dom.map(c => c.slice()); PALETTE.faint = P.faint.slice(); PALETTE.pixel = skin === 'forge';
+    PALETTE.A = P.A.slice(); PALETTE.B = P.B.slice(); PALETTE.dom = P.dom.map(c => c.slice()); PALETTE.faint = P.faint.slice(); PALETTE.vars = P.vars.map(c => c.slice()); PALETTE.sol = P.sol.slice(); PALETTE.pixel = skin === 'forge';
     const b = document.getElementById('skin');
     if (b) b.innerHTML = skin === 'forge' ? '<span class="ic" aria-hidden="true">📘</span><span class="lbl">מצב קלאסי</span>' : '<span class="ic" aria-hidden="true">🔥</span><span class="lbl">עולם הנפחייה</span>';
     const sub = document.querySelector('.brand small');

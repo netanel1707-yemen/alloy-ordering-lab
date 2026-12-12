@@ -26,7 +26,7 @@
     if (h1 && ch.tq) h1.insertAdjacentHTML('afterend', `<p class="tq"><span>השאלה על המעבר</span>${ch.tq}</p>`);
     const slot = main.querySelector('.labslot');
     queueMicrotask(() => a11y(main));
-    if (slot && ch.preset) lab.mount(slot, ch.preset);
+    if (slot && ch.preset) lab.mount(slot, { color: 'species', ...ch.preset });   // each chapter starts in its own colouring
     else if (!slot) { lab.pause(); if (lab.el.parentNode) lab.el.remove(); }
     main.querySelectorAll('.showme').forEach(b => b.onclick = () => {
       const pr = JSON.parse(b.dataset.preset);
@@ -68,8 +68,8 @@
     { ch: 'intro', t: 'קר: סדר כמעט מושלם', ask: 'מה מנצח בקור, אנרגיה או אנטרופיה? ומה יקרה אם נחמם מעט?', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 0.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
     { ch: 'intro', t: 'ממש ליד T<sub>c</sub>: איים מסודרים בכל הגדלים', ask: 'למה האיים כאן בכל הגדלים, ולא בגודל אחד אופייני?', p: { band: true, lattice: 'square', L: 96, xA: 0.5, Tr: 1.0, init: 'ordered', color: 'domain', tab: 'time', autorun: true } },
     { ch: 'intro', t: 'מעל המעבר: אין סדר ארוך-טווח', ask: 'ψ ≈ 0. האם נשאר סדר כלשהו בין שכנים? (רמז: α₁)', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 1.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
-    { ch: 'order', t: 'Cu₃Au בחימום: הסדר קורס בבת אחת', ask: 'איך זה שונה מהפליז? מה אומרת הקפיצה באנרגיה?', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', tab: 'time', autorun: true, ramp: 1 } },
-    { ch: 'order', t: 'Cu₃Au בקירור: הסדר חוזר רק מתחת ל-T<sub>c</sub> (היסטרזיס)', ask: 'למה הסדר לא חוזר באותה טמפרטורה שבה נעלם?', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.12, init: 'random', tab: 'time', autorun: true, ramp: -1 } },
+    { ch: 'order', t: 'Cu₃Au בחימום: הסדר קורס בבת אחת', ask: 'איך זה שונה מהפליז? מה אומרת הקפיצה באנרגיה?', p: { lattice: 'fcc', L: 12, xA: 0.25, Tr: 0.9, init: 'ordered', color: 'phase', tab: 'time', autorun: true, ramp: 1 } },
+    { ch: 'order', t: 'Cu₃Au בקירור: הסדר חוזר רק מתחת ל-T<sub>c</sub> (היסטרזיס)', ask: 'למה הסדר לא חוזר באותה טמפרטורה שבה נעלם?', p: { lattice: 'fcc', L: 12, xA: 0.25, Tr: 1.12, init: 'random', color: 'phase', tab: 'time', autorun: true, ramp: -1 } },
     { ch: 'fluct', t: 'פליז β ב-T<sub>c</sub>: תנודות ענק, פסגה אחת', ask: 'פסגה אחת בהיסטוגרמת האנרגיה. מה היה רואים במעבר חד?', p: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', tab: 'hist', autorun: true } },
     { ch: 'summary', t: 'סיכום: מה למדנו על המעבר', ask: 'מה קובע אם מעבר יהיה רציף או חד?' },
   ];

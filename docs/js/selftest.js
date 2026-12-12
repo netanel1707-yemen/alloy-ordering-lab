@@ -144,6 +144,15 @@
     const seqN = (await sequences('transition2d', fixed)) + (await sequences('transition2d', walk))
       + (await sequences('order', ['bquench', 'bheat', 'bcool', 'play', 'bheat', 'bquench', 'bcool', 'bcool', 'bheat']));
     res.sequences = seqN;
+    // phase view: the local-phase map arrives, its size matches the lattice, and the ordered fraction is shown
+    where = 'phase'; location.hash = 'threed'; await wait(2500);
+    { const lab = window.__lab, q = s => lab.el.querySelector(s);
+      lab.clickSeg('color', 'phase'); lab.clickSeg('hide', '2'); await wait(1200);
+      if (!lab.phase || lab.phase.length !== lab.info.N) log(where, 'no local-phase map for the 3D lattice');
+      if (!/^\d+%$/.test(q('.rof').textContent)) log(where, 'ordered fraction not shown: ' + q('.rof').textContent);
+      lab.clickSeg('color', 'species');
+      if (lab.r3.hide === 2) log(where, '"without solid solution" stayed on after leaving the phase view');
+      lab.pause(); }
     where = 'end';
     if (window.__lab) window.__lab.pause();
     location.hash = CHAPTERS[0].id;

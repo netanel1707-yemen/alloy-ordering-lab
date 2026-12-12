@@ -14,6 +14,51 @@ function chartIn(root, sel, opt, series, extra) {
 function noData(root, sel, txt = 'נתוני המחקר עבור גרף זה עדיין בריצה על ה-GPU ויתווספו בעדכון הבא.') {
   const cv = root.querySelector(sel); if (cv) cv.parentElement.innerHTML = `<div class="cap" style="padding:20px">${txt}</div>`;
 }
+// chapter 4: the live hysteresis loop (heat 0.8 -> 1.25 Tc, cool back), ordered fraction on both legs
+const LOOP_PRESET = {
+  fcc: { name: 'Cu₃Au', lattice: 'fcc', L: 12, xA: 0.25 },
+  bcc: { name: 'פליז β', lattice: 'bcc', L: 16, xA: 0.5 },
+};
+function loopSetup(root, lab) {
+  const cv = root.querySelector('.loopc'); if (!cv) return;
+  const chart = new Chart(cv, { x: 'T / Tc', y: 'חלק הפאזה המסודרת', xr: [0.78, 1.27], yr: [0, 1.02] });
+  const done = {};                    // finished loops per system, kept for comparison
+  let cur = null, last = 0;
+  const draw = () => {
+    // red = on the way up, blue = on the way down; Cu3Au solid, brass dashed (both kept for comparison)
+    const ser = [], bad = css('--bad'), blue = css('--s1');
+    for (const k of ['fcc', 'bcc']) {
+      const P = k === cur && lab.looping ? lab.loopPts : (done[k] || {}).pts; if (!P || !P.length) continue;
+      const up = P.filter(p => p[3] === 1), dn = P.filter(p => p[3] === 2), nm = LOOP_PRESET[k].name, st = k === 'fcc' ? { width: 2.4 } : { width: 1.6, dash: [5, 3] };
+      if (up.length) ser.push({ name: `${nm}: חימום ↑`, x: up.map(p => p[0]), y: up.map(p => p[2]), color: bad, ...st });
+      if (dn.length) ser.push({ name: `${nm}: קירור ↓`, x: dn.map(p => p[0]), y: dn.map(p => p[2]), color: blue, ...st });
+    }
+    chart.set(ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
+  };
+  const text = () => {
+    const f = v => v.toFixed(2), d = (k) => done[k] && done[k].res, out = [];
+    for (const k of ['fcc', 'bcc']) { const r = d(k); if (!r) continue;
+      out.push(r.width == null ? `<b>${LOOP_PRESET[k].name}:</b> ${r.th == null ? 'הסדר לא נעלם עד 1.25·Tc' : `הסדר נעלם ב-${f(r.th)}·Tc ולא חזר עד 0.8·Tc (קירור-על חזק)`}.`
+        : `<b>${LOOP_PRESET[k].name}:</b> הסדר נעלם בחימום ב-<span class="ltr">${f(r.th)}·T<sub>c</sub></span> וחזר בקירור ב-<span class="ltr">${f(r.tco)}·T<sub>c</sub></span>: רוחב הלולאה <b>${f(Math.max(0, r.width))}·T<sub>c</sub></b>.`); }
+    const a = d('fcc'), b = d('bcc');
+    if (a && b && a.width != null && b.width != null)
+      out.push(a.width > 2 * Math.max(0.01, b.width) ? 'הלולאה של Cu₃Au רחבה בהרבה משל הפליז: זה סימן ההיכר של מעבר חד (מחסום וניקלואציה) מול מעבר רציף.'
+        : 'בהרצה הזו ההבדל בין הלולאות קטן. נסו שוב, או הגדילו את הסריג ב"הגדרות מתקדמות": ההבדל בין חד לרציף מתבהר.');
+    root.querySelector('.looptext').innerHTML = out.join(' ') || 'הלולאה רצה…';
+  };
+  root.querySelectorAll('.bloop').forEach(b => b.onclick = () => {
+    const k = b.dataset.loop, P = LOOP_PRESET[k]; cur = k;
+    lab.mount(root.querySelector('.labslot'), { lattice: P.lattice, L: P.L, xA: P.xA, Tr: 0.8, init: 'ordered', reload: true, color: 'phase', tab: 'time', autorun: true,
+      task: 'הלולאה רצה: קודם חימום איטי, אחר כך קירור באותו קצב. צפו בגרעינים הצבעוניים שמופיעים בקירור בתוך התמיסה המוצקה.' });
+    setTimeout(() => { lab.loop(); root.querySelector('.looptext').textContent = 'הלולאה רצה…'; }, 300);
+    lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  lab.listen(() => { if (!lab.looping || !cur) return; const now = performance.now(); if (now - last > 300) { last = now; draw(); } });
+  const onDone = e => { if (!cur || !root.isConnected) return; done[cur] = { pts: lab.loopPts.slice(), res: lab.loopResult }; draw(); text(); };
+  window.addEventListener('labloop', onDone);
+  draw();
+}
+
 // chapter 4, evidence 5: latent heat of Cu3Au vs lattice size
 function latentSetup(root) {
   const F = R().first_fcc, [c0, c1, c2, , cm] = PAL(), cols = [cm, c1, c2];
@@ -624,16 +669,16 @@ const CHAPTERS = [
 
 // ============================================================================ 3
 { id: 'threed', tq: 'איך נראה המעבר במבנים אמיתיים: B2, ‏L1₂ ו-L1₀?', group: 'מעבר הפאזה', title: 'תלת-ממד: פליז β ו-Cu₃Au',
-  preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true , task: "גררו את הקובייה כדי לסובב. בחרו 'תחומים' ו'רק המיעוט' כדי לראות את הסדר מבפנים." },
+  preset: { lattice: 'bcc', L: 16, xA: 0.5, Tr: 0.7, init: 'random', color: 'phase', tab: 'time', autorun: true , task: "גררו את הקובייה כדי לסובב. הצבעים הם אזורים מסודרים (כל צבע תחום אחר), והנקודות החיוורות הן התמיסה המוצקה. לחצו 'בלי התמיסה המוצקה' כדי לראות רק את הגרעינים המסודרים." },
   html: () => `
   <div class="kicker">פרק 3 · תלת-ממד</div>
   <h1>שלושה מבנים אמיתיים</h1>
   <p class="lead">פליז β (CuZn) יושב על סריג <b>bcc</b> ומסתדר למבנה <b>B2</b>: נחושת בפינות, אבץ במרכז הקובייה.
   Cu₃Au יושב על סריג <b>fcc</b> ומסתדר ל-<b>L1₂</b>: זהב בפינות, נחושת במרכזי הפאות. ב-CuAu (חצי-חצי) אותו סריג fcc מסתדר ל-<b>L1₀</b>: שכבות של נחושת וזהב לסירוגין. גררו את הסריג כדי לסובב אותו.</p>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
-    ${showme('פליז β <bdi>(bcc, x=½)</bdi>', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', autorun: true, task: "גררו את הקובייה כדי לסובב. בחרו 'תחומים' ו'רק המיעוט' כדי לראות את הסדר מבפנים." })}
-    ${showme('<bdi>Cu₃Au (fcc, x=¼)</bdi>', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.8, init: 'ordered', autorun: true, task: 'זה המבנה המסודר L1₂. לחצו ↺ אקראי: הסדר נבנה מחדש בכמה תחומים, ולכן ψ נשאר נמוך אף שהאנרגיה כמעט מושלמת (ראו את הטיפ למטה).' })}
-    ${showme('<bdi>CuAu (fcc, x=½)</bdi>', { lattice: 'fcc', L: 8, xA: 0.5, Tr: 0.8, init: 'ordered', autorun: true, task: 'זה המבנה המסודר L1₀: שכבות של Cu ו-Au לסירוגין. לחצו ↺ אקראי: נוצרים תחומים שבהם השכבות בכיוונים שונים (x, y או z), ו-ψ נשאר נמוך.' })}
+    ${showme('פליז β <bdi>(bcc, x=½)</bdi>', { lattice: 'bcc', L: 16, xA: 0.5, Tr: 0.7, init: 'random', color: 'phase', autorun: true, task: "גררו את הקובייה כדי לסובב. הצבעים הם אזורים מסודרים (כל צבע תחום אחר), והנקודות החיוורות הן התמיסה המוצקה. לחצו 'בלי התמיסה המוצקה' כדי לראות רק את הגרעינים המסודרים." })}
+    ${showme('<bdi>Cu₃Au (fcc, x=¼)</bdi>', { lattice: 'fcc', L: 10, xA: 0.25, Tr: 0.8, init: 'ordered', color: 'species', autorun: true, task: 'זה המבנה המסודר L1₂. לחצו ↺ אקראי: הסדר נבנה מחדש בכמה תחומים, ולכן ψ נשאר נמוך אף שהאנרגיה כמעט מושלמת. בחרו "פאזות" כדי לראות את התחומים בצבעים שונים.' })}
+    ${showme('<bdi>CuAu (fcc, x=½)</bdi>', { lattice: 'fcc', L: 10, xA: 0.5, Tr: 0.8, init: 'ordered', color: 'species', autorun: true, task: 'זה המבנה המסודר L1₀: שכבות של Cu ו-Au לסירוגין. לחצו ↺ אקראי: נוצרים תחומים שבהם השכבות בכיוונים שונים (x, y או z), ו-ψ נשאר נמוך.' })}
   </div>
   <div class="labslot"></div>
   <div class="grid2">
@@ -712,7 +757,7 @@ const CHAPTERS = [
 
 // ============================================================================ 4
 { id: 'order', tq: 'האם המעבר חד או חלק – ואיך מבחינים ביניהם?', group: 'מעבר הפאזה', title: 'חד או חלק?', star: true,
-  preset: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'domain', tab: 'hist', autorun: true , task: "לחצו 🔥 חימום איטי ושימו לב מתי ψ צונח. ואז ❄ קירור איטי: האם הסדר חוזר באותה טמפרטורה?" },
+  preset: { lattice: 'fcc', L: 12, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'phase', tab: 'hist', autorun: true , task: "לחצו 🔥 חימום איטי ושימו לב מתי ψ צונח. ואז ❄ קירור איטי: האם הסדר חוזר באותה טמפרטורה? או הריצו את הלולאה המלאה למעלה." },
   html: () => `
   <div class="kicker">פרק 4 · הלב של הכלי</div>
   <h1>מעבר מסדר ראשון מול מעבר רציף</h1>
@@ -753,11 +798,31 @@ const CHAPTERS = [
   ${predict('חיממנו את Cu₃Au עד שהסדר נעלם. עכשיו מקררים אותו לאט. באיזו טמפרטורה הסדר יחזור?',
     ['בדיוק ב-T<sub>c</sub>, כמו בחימום', 'מעל T<sub>c</sub>', 'מתחת ל-T<sub>c</sub>'], 2,
     'במעבר חד יש מחסום בין שתי הפאזות, וצריך "גרעין" של הפאזה המסודרת כדי להתחיל. לכן הסגסוגת נשארת מופרעת גם מתחת ל-T<sub>c</sub> (קירור-על), והסדר חוזר רק נמוך יותר. זו ההיסטרזיס. במעבר רציף אין מחסום, והסדר חוזר באותה טמפרטורה.',
-    showme('Cu₃Au בקירור איטי מעל T<sub>c</sub>', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.12, init: 'random', reload: true, tab: 'time', autorun: true, ramp: -1 }))}
+    showme('Cu₃Au בקירור איטי מעל T<sub>c</sub>', { lattice: 'fcc', L: 12, xA: 0.25, Tr: 1.12, init: 'random', reload: true, color: 'phase', tab: 'time', autorun: true, ramp: -1 }))}
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
-    ${showme('Cu₃Au בחימום (מסדר)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', reload: true, tab: 'time', autorun: true })}
+    ${showme('Cu₃Au בחימום (מסדר)', { lattice: 'fcc', L: 12, xA: 0.25, Tr: 0.9, init: 'ordered', reload: true, color: 'phase', tab: 'time', autorun: true })}
     ${showme('פליז β ליד Tc', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', reload: true, tab: 'hist', autorun: true })}
   </div>
+  <h2>היסטרזיס בסימולציה החיה: לולאה מלאה <span class="pill livep">חי</span></h2>
+  <p>לחיצה אחת מריצה את כל הניסוי: מתחילים מסגסוגת מסודרת ב-<span class="ltr">0.8·T<sub>c</sub></span>, מחממים לאט עד <span class="ltr">1.25·T<sub>c</sub></span>, ומקררים <b>באותו קצב</b> חזרה. הגרף מראה איזה חלק מהאטומים יושב בפאזה המסודרת, בדרך למעלה (אדום) ובדרך למטה (כחול). הסריג מוצג במצב "פאזות": כל אזור מסודר בצבע של התחום שלו, והתמיסה המוצקה חיוורת.</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn bloop" data-loop="fcc">🔁 לולאה ב-Cu₃Au (מעבר חד)</button>
+    <button class="btn bloop" data-loop="bcc">🔁 לולאה בפליז β (מעבר רציף)</button>
+  </div>
+  <div class="charts one"><div class="chartbox tall"><canvas class="loopc"></canvas></div></div>
+  <p class="cap looptext">עוד לא הרצתם לולאה. הריצו את שתיהן והשוו: באחת הענפים נפרדים, ובשנייה הם כמעט מתלכדים.</p>
+  <details class="deep"><summary>איך מודדים "חלק הפאזה המסודרת"?</summary><div>
+    <p>לכל אטום סופרים את אטומי המיעוט על כל תת-סריג בסביבה שלו: האטום עצמו, השכנים הראשונים והשניים, ואז ממוצע נוסף על השכנים הראשונים (בסך הכול כ-50 עד 250 אתרים). מהספירה מחשבים סדר מקומי <span class="ltr">ψ<sub>loc</sub></span>: כמה תת-סריג אחד (או שניים, ב-CuAu) "מעדיף" את המיעוט, ביחס לסדר מושלם. אם <span class="ltr">ψ<sub>loc</sub> &gt; 0.5</span> האטום שייך לפאזה המסודרת, והצבע שלו לפי התת-סריג המועדף (הווריאנט). אחרת הוא בתמיסה המוצקה.</p>
+    <p><b>מגבלות:</b> הסף 0.5 והגודל של הסביבה הם בחירה. מעל T<sub>c</sub> נשארים כ-10%–20% אטומים "מסודרים": אלה אשכולות קטנים של סדר קצר-טווח ותנודות, לא פאזה אמיתית. לכן מסתכלים על <b>המעבר</b> של העקומה בין הערך הגבוה לנמוך, ולא על הערך המוחלט שלה. הנקודה שבה העקומה חוצה את 1/2 משמשת להגדרת הטמפרטורה שבה הסדר נעלם או חוזר.</p></div></details>
+  <div class="callout"><b>למה יש לולאה? (היסטרזיס במעבר הפוך)</b>
+  <ol>
+    <li><b>שני עמקים ומחסום ביניהם.</b> במעבר חד לאנרגיה החופשית יש שני מינימומים: סדר ואי-סדר (פרק 6, האיבר המעוקב של לנדאו). ב-T<sub>c</sub> הם בדיוק באותו עומק, ובין שניהם יש מחסום.</li>
+    <li><b>חימום-על.</b> מעל T<sub>c</sub> אי-הסדר כבר עדיף, אבל כדי לעבור אליו צריך להיווצר בתוך הגביש המסודר <b>גרעין</b> של הפאזה החדשה. לגרעין יש ממשק עם הסביבה, והממשק עולה אנרגיה (פרופורציונלי לשטח, r²), בעוד הרווח פרופורציונלי לנפח (r³). גרעין קטן מהגודל הקריטי מתכווץ חזרה. לכן הסדר "מחזיק" מעבר ל-T<sub>c</sub>: מצב מטא-יציב.</li>
+    <li><b>קירור-על.</b> בדרך חזרה אותו דבר הפוך: התמיסה המוצקה נשארת גם מתחת ל-T<sub>c</sub>, עד שנוצר גרעין מסודר גדול מספיק. בסגסוגת זה איטי עוד יותר, כי אטומים צריכים <b>לנדוד</b> כדי להסתדר (החלפות קוואסאקי).</li>
+    <li><b>מה רואים בתלת-ממד.</b> בקירור מופיעים בתוך התמיסה המוצקה החיוורת גרעינים צבעוניים שגדלים. צבעים שונים הם וריאנטים שונים של אותו סדר, והם נפגשים בגבולות אנטי-פאזה. לכן ψ של כל הסריג יכול להישאר נמוך גם כשרוב האטומים כבר בפאזה מסודרת. בגלל זה הגרף מראה את <b>חלק הפאזה המסודרת</b>, ולא את ψ.</li>
+    <li><b>במעבר רציף אין מחסום</b>, ולכן שני הענפים כמעט מתלכדים. פער קטן שנשאר נובע רק מכך שהמערכת לא מספיקה להתעדכן (האטה קריטית ליד T<sub>c</sub>), והוא קטן כשמאטים את הקצב.</li>
+  </ol>
+  <b>מה רוחב הלולאה אומר:</b> הוא תלוי בקצב ובגודל הסריג. בקצב איטי יותר או בסריג גדול יותר עם יותר מקומות לגרעין הוא קטן, אבל במעבר חד הוא לא נעלם בזמן סופי. ה-T<sub>c</sub> האמיתי נמצא <b>בין</b> שני הענפים. בסגסוגות אמיתיות קצב הניקלואציה תלוי גם בחללים ובמאמצים אלסטיים, שאינם במודל.</div>
   <div class="labslot"></div>
   <details class="deep"><summary>להעמקה: הסיווג התרמודינמי (אהרנפסט)</summary><div>
     <p>במעבר מסדר ראשון <b>הנגזרות הראשונות</b> של האנרגיה החופשית (E, S, ψ) קופצות. במעבר רציף הן רציפות, אבל <b>הנגזרות השניות</b> (חום סגולי C = ∂E/∂T, סוספטיביליות χ) מתבדרות.
@@ -767,6 +832,7 @@ const CHAPTERS = [
   setup(root, lab) {
     heroSetup(root, lab);
     latentSetup(root);
+    loopSetup(root, lab);
     const D = R(), [c0, c1, c2, c3, cm] = PAL();
     const TcB = 6.3544, TcF = 1.81;
     // evidence 1

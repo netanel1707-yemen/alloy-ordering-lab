@@ -537,3 +537,5 @@ body.present .toasts, body.present .letter { display: none; }
 /* feedback under the slow heat / cool buttons (end of the temperature scale) */
 .rampnote { margin: 6px 2px 0; font-size: 13.5px; color: var(--ink2); }
 .rampnote[hidden] { display: none; }
+
+.charts.one { grid-template-columns: 1fr; }
