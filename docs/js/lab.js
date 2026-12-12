@@ -286,6 +286,7 @@ class Lab {
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       if (m.spins) { this.spins = m.spins; this.draw(); }
       (this.listeners || []).forEach(f => f(m, this));
+      window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
       if (m.running) {
         this.series.push([m.t, m.T, m.e, m.psi, m.alpha1]); if (this.series.length > 1500) this.series.shift();
         this.ehist.push(m.e); if (this.ehist.length > 1500) this.ehist.shift();

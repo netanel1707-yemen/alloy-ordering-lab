@@ -47,6 +47,9 @@ The full result is in `window.__selftest` in the browser console.
 
 Normal visitors never run this: it loads only when the address has `?selftest`.
 
+Run it in both looks: `?selftest&skin=forge` (the forge world, the default) and `?selftest&skin=classic`.
+The `skin=` in the address does not change the visitor's saved choice.
+
 ## 3. After pushing to GitHub Pages
 
 Wait for the Pages build (about a minute), then repeat step 2 on the live site. Put the build stamp in the

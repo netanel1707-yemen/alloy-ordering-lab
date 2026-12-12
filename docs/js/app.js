@@ -32,6 +32,7 @@
       lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     ch.setup && ch.setup(main, lab);
+    window.dispatchEvent(new CustomEvent('chapter', { detail: { id: ch.id, index: i, root: main } }));   // skins (forge.js) decorate the chapter
     window.scrollTo({ top: 0 });
   }
 
