@@ -164,14 +164,14 @@ class Lab {
 
   defaultsFor(lat) {
     return {
-      square: { L: 48, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 16, xA: 0.5 },
+      square: { L: 64, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 16, xA: 0.5 },
       bcc: { L: 16, xA: 0.5 }, fcc: { L: 12, xA: 0.25 },
     }[lat];
   }
 
   fillSelects() {
     const q = this.q, lat = this.p.lattice;
-    const Ls = { square: [16, 24, 32, 48, 64, 96], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20] }[lat];
+    const Ls = { square: [16, 24, 32, 48, 64, 96, 128], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20] }[lat];
     const Xs = { square: [[0.5, '1/2 (AB)'], [0.4, '0.40'], [0.3, '0.30']], triangular: [[1 / 3, '1/3'], [0.5, '1/2']],
       sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']] }[lat];
     q('.selLat').value = lat;

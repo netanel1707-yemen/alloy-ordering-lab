@@ -460,7 +460,7 @@ function landscapeSetup(root) {
 const CHAPTERS = [
 // ============================================================================ 0
 { id: 'intro', tq: 'מה זה מעבר פאזה, ואיך רואים אותו?', group: 'פתיחה', title: 'מעבר הפאזה במבט אחד',
-  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'species', tab: 'time', autorun: true, band: true, task: "גררו את הטמפרטורה מעבר לסימון T<sub>c</sub>, וצפו בלוח השחמט מתפרק ובנקודה שעל העקומה." },
+  preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'phase', tab: 'time', autorun: true, band: true, task: "גררו את הטמפרטורה לאט לכיוון T<sub>c</sub>: איים אפורים של אי-סדר מופיעים בתוך הסדר, גדלים, ומעל T<sub>c</sub> משתלטים. כתום וצהוב הם שני סידורי השחמט האפשריים." },
   html: () => `
   <div class="kicker">פרק 0 · פתיחה</div>
   <h1>מעבר פאזה: כשסגסוגת מאבדת את הסדר</h1>
