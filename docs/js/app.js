@@ -22,6 +22,8 @@
         ${prev ? `<a class="btn" href="#${prev.id}">→ ${prev.title}</a>` : '<span></span>'}
       </div>
       <footer>Alloy Ordering Lab · מודל איזינג + מונטה קרלו · כל המספרים בכלי מוסברים בפרק "מתחת למכסה".</footer></section>`;
+    const h1 = main.querySelector('h1');
+    if (h1 && ch.tq) h1.insertAdjacentHTML('afterend', `<p class="tq"><span>🎯 השאלה על המעבר</span>${ch.tq}</p>`);
     const slot = main.querySelector('.labslot');
     if (slot && ch.preset) lab.mount(slot, ch.preset);
     else if (!slot) { lab.pause(); if (lab.el.parentNode) lab.el.remove(); }

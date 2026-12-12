@@ -43,7 +43,7 @@ function heroHTML(title = 'הגרף של מעבר הפאזה') {
     <div class="hero-keys">
       <span><i style="background:var(--B)"></i><b>מעבר רציף ("חלק")</b> – הסדר דועך בהדרגה עד אפס ב-T<sub>c</sub> (פליז β)</span>
       <span><i style="background:var(--bad)"></i><b>מעבר מסדר ראשון ("חד")</b> – הסדר קופץ לאפס בבת אחת (Cu₃Au)</span>
-      <span><i class="dot"></i><b>הנקודה הירוקה</b> = המצב של הסימולציה החיה כרגע</span>
+      <span class="dotkey"><i class="dot"></i><b>הנקודה הירוקה</b> = המצב של הסימולציה החיה כרגע</span>
     </div></div>`;
 }
 function heroSetup(root, lab) {
@@ -63,15 +63,19 @@ function heroSetup(root, lab) {
   if (F) cC.push({ name: 'חד: Cu₃Au', x: F.T.map(t => t / 1.81), y: nrm(F.C), color: c2, width: 2.5, points: true });
   const ch2 = new Chart(root.querySelector('.hero2'), { x: 'T / Tc', y: 'C / C_max', xr: [0, 2], yr: [0, 1.08], title: 'חום סגולי (מנורמל לשיא): השיא מסמן את המעבר' });
   ch2.set(cC, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'tl' });
+  const same = () => { const p = lab.p; return p.J2 === 0 && p.J1 > 0 && ((p.lattice === 'bcc' && Math.abs(p.xA - .5) < .02) || (p.lattice === 'fcc' && Math.abs(p.xA - .25) < .02)); };
   const draw = (m) => {
     const ser = base.slice();
-    if (m) ser.push({ x: [m.T / lab.tc()], y: [m.psi], color: c3, points: true, line: false, r: 8 });
+    if (m && same()) ser.push({ x: [m.T / lab.tc()], y: [m.psi], color: c3, points: true, line: false, r: 8 });
     ch1.set(ser, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'bl' });   // bottom-left corner is empty (ordered phase, psi = 1 is at the top)
   };
   draw(null);
   let last = 0;
   lab.listen(m => { const now = performance.now(); if (now - last < 150) return; last = now;
     if (!root.isConnected) return; draw(m);
+    const hn = root.querySelector('.hero-now'), dk = root.querySelector('.hero-keys .dotkey');
+    if (hn) hn.style.display = same() ? '' : 'none'; if (dk) dk.innerHTML = same() ? '<i class="dot"></i><b>הנקודה הירוקה</b> = המצב של הסימולציה החיה כרגע' : '<i class="dot"></i>המצב של הסימולציה החיה מופיע ב<b>מפת המעבר</b> שליד הסימולציה';
+    if (!same()) return;
     root.querySelector('.hnow').textContent = `T/Tc = ${(m.T / lab.tc()).toFixed(2)},  ψ = ${m.psi.toFixed(2)} — ${m.T < lab.tc() ? 'מתחת למעבר' : 'מעל המעבר'}`; });
 }
 
@@ -174,7 +178,9 @@ function zoomSetup(root) {
 // checkerboard arrangements that site agrees with: one colour = ordered region.
 const STRIP_TXT = { 0.5: 'סדר כמעט מושלם; פגמים בודדים', 0.9: 'פגמים ואיים קטנים בתוך הסדר', 0.97: 'צבע אחד שולט, עם "חורים" גדולים',
   1: 'ב-T<sub>c</sub>: כתמים בכל הגדלים (פרקטל)', 1.05: 'אין צבע ששולט; כתמים בגודל בינוני', 2: 'ערבוב אקראי' };
-function stripHTML() {
+function stripHTML(compact = false) {
+  if (compact) return `<div class="strip-compact"><p class="cap"><b>כך נראה המעבר:</b> שש תמונות משיווי משקל (GPU), מקר (מימין) לחם (משמאל). צבע אחד = אזור מסודר; שני צבעים מעורבבים = אי-סדר. לחצו על תמונה כדי להריץ את הסימולציה באותה טמפרטורה.</p>
+  <div class="strip"></div><p class="cap stripcap"></p></div>`;
   return `<h2>איך זה נראה באמת <span class="pill data">GPU</span></h2>
   <p>שש תמונות משיווי משקל של אותה סגסוגת, מהקרה ביותר (מימין) לחמה ביותר (משמאל). <b>כל פיקסל צבוע לפי איזה מבין שני סידורי "לוח השחמט" הוא מתאים</b>:
   אזור בצבע אחד הוא אזור מסודר, ושני צבעים מעורבבים הם אי-סדר. לחצו על תמונה כדי להריץ את הסימולציה החיה באותה טמפרטורה.</p>
@@ -316,17 +322,27 @@ function landscapeSetup(root) {
 
 const CHAPTERS = [
 // ============================================================================ 0
-{ id: 'intro', group: 'פתיחה', title: 'מודל אחד, הרבה עולמות',
+{ id: 'intro', tq: 'מה זה מעבר פאזה, ואיך רואים אותו?', group: 'פתיחה', title: 'מעבר הפאזה במבט אחד',
   preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'species', tab: 'time', autorun: true , task: "לחצו ▶ הפעל, ואז גררו את הטמפרטורה מעבר לסימון T<sub>c</sub> וצפו בלוח השחמט מתפרק." },
   html: () => `
   <div class="kicker">פרק 0 · פתיחה</div>
-  <h1>מעבר פאזה מסוג סדר–אי-סדר בסגסוגות</h1>
-  <p class="lead">כשמחממים פליז (נחושת+אבץ) מעל ‎~740 K האטומים מאבדים את הסדר שלהם – בלי להתיך, בלי לשנות צורה.
-  בסגסוגת Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. בכלי הזה נבין למה מעבר אחד <b>חלק</b> והשני <b>חד</b>,
-  מה קורה ל<b>תנודות</b> ליד המעבר, ואיך כל זה יוצא ממודל פשוט אחד: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
+  <h1>מעבר פאזה: כשסגסוגת מאבדת את הסדר</h1>
+  <p class="lead">כשמחממים פליז (נחושת+אבץ) מעל ‎~740 K האטומים מאבדים את הסדר שלהם – בלי להתיך, בלי לשנות צורה – <b>בהדרגה</b>.
+  ב-Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. זה הנושא של הכלי: <b>מעבר הפאזה</b> – איפה הוא קורה, האם הוא חד או חלק, מה קורה לתנודות לידו, ולמה.
+  הכול יוצא ממודל אחד פשוט: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
+  ${heroHTML('מעבר הפאזה במבט אחד')}
+  ${stripHTML(true)}
+  <h2>נסו בעצמכם: חצו את T<sub>c</sub></h2>
   <div class="labslot"></div>
-  ${heroHTML()}
-  <h2>אותו מודל – פירושים שונים</h2>
+  <h2>חמש שאלות על מעבר הפאזה</h2>
+  <div class="qgrid">
+    <a class="qcard" href="#transition2d"><span class="qn">1</span><b>איפה הוא קורה, ומה משתנה?</b><small>הסדר, האנרגיה, ומה קורה בקור מוחלט ובחום אינסופי · פרק 2</small></a>
+    <a class="qcard" href="#order"><span class="qn">2</span><b>חד או חלק?</b><small>קפיצה, חום כמוס, היסטרזיס – פליז מול Cu₃Au · פרק 4</small></a>
+    <a class="qcard" href="#fluct"><span class="qn">3</span><b>מה קורה לתנודות ליד T<sub>c</sub>?</b><small>חום סגולי, סוספטיביליות, מעריכים קריטיים · פרק 5</small></a>
+    <a class="qcard" href="#landau"><span class="qn">4</span><b>למה מעבר אחד חד והשני רציף?</b><small>לנדאו, שדה ממוצע, תפקיד הממד · פרקים 6–8</small></a>
+    <a class="qcard" href="#kinetics"><span class="qn">5</span><b>כמה זמן לוקח לסדר להיווצר?</b><small>תחומים אנטי-פאזה וקצב הגדילה שלהם · פרק 9</small></a>
+  </div>
+  <details class="deep"><summary>להעמקה: אותו מודל – סגסוגת, מגנט, גז סריג</summary>
   <p>במודל איזינג לכל אתר בסריג יש <b>שני מצבים</b> (σ = ±1) ויש <b>אינטראקציה בין שכנים</b>. המתמטיקה לא "יודעת" מה σ מייצג – לחצו כדי להחליף פירוש:</p>
   <div class="worlds">
     <div class="world on" data-color="species"><b>⚛ סגסוגת</b><small>+1 = Cu, −1 = Zn. J = העדפה כימית. <b>הנושא שלנו.</b></small></div>
@@ -334,16 +350,11 @@ const CHAPTERS = [
     <div class="world" data-color="gas"><b>💧 גז סריג</b><small>+1 = מולקולה, −1 = ריק. עיבוי נוזל–גז.</small></div>
     <div class="world" data-color="domain"><b>🎨 תחומים</b><small>צביעה לפי תת-סריג: רואים איזה "לוח שחמט" נבחר בכל אזור.</small></div>
   </div>
-  <div class="callout"><b>למה זה חשוב?</b> התוצאות תלויות רק בסריג, בממד ובסימטריה – לא במה ש-σ מייצג. לכן מה שנלמד כאן על סגסוגות תקף גם למגנטים ולנוזלים באותה מחלקת סימטריה (<b>אוניברסליות</b>, פרק 5).</div>
-  <h2>מה נעשה בכלי</h2>
-  <div class="grid3">
-    <div class="card"><b>🔬 סימולציה חיה</b><p class="cap">מונטה קרלו רץ בדפדפן שלכם. משנים טמפרטורה, הרכב, סריג – ורואים את הסדר נוצר ונהרס.</p><span class="pill livep">חי</span></div>
-    <div class="card"><b>📊 נתוני מחקר</b><p class="cap">ריצות גדולות על GPU: מאות רפליקות, כמה גדלי סריג, פסי שגיאה. עליהן נשענות המסקנות הכמותיות.</p><span class="pill data">GPU</span></div>
-    <div class="card"><b>📐 תאוריה</b><p class="cap">שדה ממוצע (Bragg–Williams), תורת לנדאו, ופתרון מדויק (אונסאגר) – ואיפה כל אחת צודקת או טועה.</p></div>
-  </div>
+  <p class="cap">התוצאות תלויות רק בסריג, בממד ובסימטריה – לא במה ש-σ מייצג. לכן מה שנלמד כאן על מעבר הפאזה בסגסוגות תקף גם למגנטים ולנוזלים באותה מחלקת סימטריה (<b>אוניברסליות</b>, פרק 5).</p>
+  </details>
   ${modelBox(MODEL_BOX.base.yes, MODEL_BOX.base.no)}`,
   setup(root, lab) {
-    heroSetup(root, lab);
+    heroSetup(root, lab); stripSetup(root, lab);
     root.querySelectorAll('.world').forEach(w => w.onclick = () => {
       root.querySelectorAll('.world').forEach(x => x.classList.toggle('on', x === w));
       const c = w.dataset.color; lab.clickSeg('color', c);
@@ -353,7 +364,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 1
-{ id: 'model', group: 'המודל', title: 'סגסוגת כמודל איזינג',
+{ id: 'model', tq: 'מה קובע את המעבר? התחרות בין אנרגיה (רוצה סדר) לאנטרופיה (רוצה אי-סדר).', group: 'המודל', title: 'סגסוגת כמודל איזינג',
   preset: { lattice: 'square', L: 24, xA: 0.5, Tr: 0.6, init: 'random', color: 'species', tab: 'time', autorun: false , task: "לחצו ⏭ כמה פעמים כדי לראות צעדים בודדים, ואז ▶ הפעל." },
   html: () => `
   <div class="kicker">פרק 1 · המודל</div>
@@ -471,7 +482,7 @@ const CHAPTERS = [
   leave(lab) { lab.engine.send('set', { J1: 1 }); lab.p.J1 = 1; } },
 
 // ============================================================================ 2
-{ id: 'transition2d', group: 'מעבר הפאזה', title: 'מעבר הפאזה בדו-ממד',
+{ id: 'transition2d', tq: 'איפה המעבר קורה, ומה משתנה בו – מקור מוחלט ועד חום אינסופי?', group: 'מעבר הפאזה', title: 'מעבר הפאזה בדו-ממד',
   preset: { lattice: 'square', L: 48, xA: 0.5, Tr: 1.6, init: 'random', color: 'species', tab: 'time', autorun: true , task: "לחצו על אחד מארבעת הכרטיסים למעלה, או ❄ קירור איטי, ועקבו אחרי ψ בגרף." },
   html: () => `
   <div class="kicker">פרק 2 · מעבר הפאזה</div>
@@ -511,7 +522,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 3
-{ id: 'threed', group: 'מעבר הפאזה', title: 'תלת-ממד: פליז β ו-Cu₃Au',
+{ id: 'threed', tq: 'איך נראה המעבר במבנים אמיתיים: B2, ‏L1₂ ו-L1₀?', group: 'מעבר הפאזה', title: 'תלת-ממד: פליז β ו-Cu₃Au',
   preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true , task: "גררו את הקובייה כדי לסובב. בחרו 'תחומים' ו'רק המיעוט' כדי לראות את הסדר מבפנים." },
   html: () => `
   <div class="kicker">פרק 3 · תלת-ממד</div>
@@ -554,7 +565,7 @@ const CHAPTERS = [
   setup() {} },
 
 // ============================================================================ 4
-{ id: 'order', group: 'מעבר הפאזה', title: 'חד או חלק?', star: true,
+{ id: 'order', tq: 'האם המעבר חד או חלק – ואיך מבחינים ביניהם?', group: 'מעבר הפאזה', title: 'חד או חלק?', star: true,
   preset: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.08, init: 'ordered', color: 'domain', tab: 'hist', autorun: true , task: "לחצו 🔥 חימום איטי ושימו לב מתי ψ צונח. ואז ❄ קירור איטי: האם הסדר חוזר באותה טמפרטורה?" },
   html: () => `
   <div class="kicker">פרק 4 · הלב של הכלי</div>
@@ -640,7 +651,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 5
-{ id: 'fluct', group: 'מעבר הפאזה', title: 'תנודות וקרבת המעבר',
+{ id: 'fluct', tq: 'מה קורה לתנודות ממש ב-T<sub>c</sub>?', group: 'מעבר הפאזה', title: 'תנודות וקרבת המעבר',
   preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 1.01, init: 'random', color: 'domain', tab: 'time', autorun: true , task: "הסריג נמצא ממש ב-T<sub>c</sub>: שימו לב לאיים בכל הגדלים. הזיזו מעט את הטמפרטורה למעלה ולמטה." },
   html: () => `
   <div class="kicker">פרק 5 · תנודות</div>
@@ -687,7 +698,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 6
-{ id: 'landau', group: 'למה?', title: 'תורת לנדאו',
+{ id: 'landau', tq: 'למה מעבר אחד חד והשני רציף?', group: 'למה?', title: 'תורת לנדאו',
   preset: null,
   html: () => `
   <div class="kicker">פרק 6 · למה?</div>
@@ -749,7 +760,7 @@ const CHAPTERS = [
   leave() { clearInterval(this._a); } },
 
 // ============================================================================ 7
-{ id: 'meanfield', group: 'למה?', title: 'איפה השדה הממוצע נכשל',
+{ id: 'meanfield', tq: 'למה התאוריה הפשוטה טועה במיקום ובסוג המעבר?', group: 'למה?', title: 'איפה השדה הממוצע נכשל',
   preset: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'random', color: 'species', tab: 'scan', autorun: false , task: "פתחו '🌡 מול טמפרטורה' ולחצו 'סרוק בקירור'." },
   html: () => `
   <div class="kicker">פרק 7 · תאוריה מול סימולציה</div>
@@ -808,7 +819,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 8
-{ id: 'dimension', group: 'למה?', title: 'הממד משנה הכול',
+{ id: 'dimension', tq: 'איך הממד משנה את סוג המעבר?', group: 'למה?', title: 'הממד משנה הכול',
   preset: { lattice: 'triangular', L: 36, xA: 1 / 3, Tr: 0.8, init: 'random', color: 'domain', tab: 'time', autorun: true , task: "לחצו ❄ קירור איטי וצפו בשלושת צבעי התחומים." },
   html: () => `
   <div class="kicker">פרק 8 · דו-ממד מול תלת-ממד</div>
@@ -840,7 +851,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 9
-{ id: 'kinetics', group: 'זמן', title: 'קינטיקה: איך מגיעים לסדר',
+{ id: 'kinetics', tq: 'כמה זמן לוקח לסדר להיווצר אחרי שחוצים את T<sub>c</sub>?', group: 'זמן', title: 'קינטיקה: איך מגיעים לסדר',
   preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 3, init: 'random', color: 'domain', tab: 'time', autorun: false , task: "לחצו ⚡ הקפאה וצפו בתחומים גדלים. נסו גם ⚙ הגדרות מתקדמות ← דינמיקה: החלפת שכנים." },
   html: () => `
   <div class="kicker">פרק 9 · מימד הזמן</div>
@@ -859,7 +870,7 @@ const CHAPTERS = [
   setup(root, lab) { lab.clickSeg('color', 'domain'); } },
 
 // ============================================================================ 10
-{ id: 'hood', group: 'מאחורי הקלעים', title: 'מתחת למכסה: שיטה ואימות',
+{ id: 'hood', tq: 'איך יודעים שהמספרים על המעבר נכונים?', group: 'מאחורי הקלעים', title: 'מתחת למכסה: שיטה ואימות',
   preset: null,
   html: () => `
   <div class="kicker">פרק 10 · שיטה, אימות וחשיבה ביקורתית</div>
@@ -926,7 +937,7 @@ const CHAPTERS = [
   } },
 
 // ============================================================================ 11
-{ id: 'summary', group: 'מאחורי הקלעים', title: 'סיכום והמלצות',
+{ id: 'summary', tq: 'מה למדנו על מעבר הפאזה, ומה ממליצים?', group: 'מאחורי הקלעים', title: 'סיכום והמלצות',
   preset: null,
   html: () => `
   <div class="kicker">פרק 11 · סיכום</div>

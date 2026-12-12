@@ -60,6 +60,11 @@ class Lab {
           <div title="צעדי מונטה קרלו: ניסיון החלפה אחד לכל אטום"><label>זמן (MCS)</label><b class="rt">0</b></div>
         </div>
         <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> <span class="kel"></span></div>
+        <div class="tmap" title="מפת המעבר: עקומת שיווי המשקל של המערכת הזו, והמקום של הסימולציה עליה">
+          <div class="tmap-head"><b>מפת המעבר</b><span class="tmap-type"></span></div>
+          <div class="tmap-box"><canvas class="cmap"></canvas></div>
+          <div class="tmap-cap"></div>
+        </div>
         <div class="ctl">
           <div class="row">
             <button class="btn primary bplay">▶ הפעל</button>
@@ -116,6 +121,7 @@ class Lab {
     this.r2 = new Render2D(q('.c2d'));
     this.r3 = new Render3D(q('.c3d'));
     this.ch1 = new Chart(q('.ch1'), {}); this.ch2 = new Chart(q('.ch2'), {});
+    this.chMap = new Chart(q('.cmap'), { x: 'T / Tc', y: 'ψ', xr: [0, 2.2], yr: [0, 1.05] });
     this.engine = new Engine(m => this.onMsg(m));
     this.p = { lattice: 'square', L: 48, xA: 0.5, J1: 1, J2: 0, T: 1.5, init: 'random', local: false, seed: 7 };
     this.tab = 'time'; this.series = []; this.ehist = []; this.scanPts = []; this.running = false;
@@ -299,7 +305,55 @@ class Lab {
   }
 
   draw() { if (!this.info || !this.spins) return; (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins); }
-  drawChartsThrottled() { const now = performance.now(); if (now - (this._lc || 0) > 120) { this._lc = now; this.drawCharts(); } }
+  drawChartsThrottled() { const now = performance.now(); if (now - (this._lc || 0) > 120) { this._lc = now; this.drawCharts(); this.drawMap(); } }
+
+  // ---- the transition map: equilibrium psi(T/Tc) of the system on screen + "you are here" + recent path
+  refCurve() {
+    const p = this.p, D = window.RESEARCH || {}, near = (a, b) => Math.abs(a - b) < 0.02;
+    if (!(p.J1 > 0.02 && p.J2 === 0)) return null;
+    const tc0 = (tcRef(p.lattice, p.xA) || {}).Tc; if (!tc0) return null;
+    const ser = (T, y) => ({ x: T.map(t => t / tc0), y });
+    if (p.lattice === 'square' && near(p.xA, 0.5)) {
+      const t = [...Array(221).keys()].map(k => 0.01 + k / 100);
+      return { type: 'smooth', label: 'רציף', src: 'פתרון מדויק (יאנג)', main: { x: t, y: t.map(f => Theory.yang(f * tc0)) } };
+    }
+    if (p.lattice === 'bcc' && near(p.xA, 0.5)) { const W = (D.wide || {}).bcc || (D.bcc && (D.bcc['16'] || Object.values(D.bcc).pop()));
+      return W && { type: 'smooth', label: 'רציף', src: 'GPU', main: ser(W.T, W.psi) }; }
+    if (p.lattice === 'fcc' && near(p.xA, 0.25)) { const W = D.wide || {}, H = W.fcc_heat || (D.fcc_heat || {})['12'], C = W.fcc_cool || (D.fcc_cool || {})['12'];
+      return H && { type: 'sharp', label: 'חד', src: 'GPU', main: ser(H.T, H.psi), alt: C && ser(C.T, C.psi), altName: 'קירור' }; }
+    if (p.lattice === 'fcc' && near(p.xA, 0.5)) { const C = (D.cuau || {})['12'];
+      return C && { type: 'sharp', label: 'חד', src: 'GPU', main: ser(C.T, C.psi_ord), alt: ser(C.T, C.psi_rnd), altName: 'מהתחלה אקראית' }; }
+    if (p.lattice === 'triangular' && near(p.xA, 1 / 3)) { const T = (D.tri || {})['48'];
+      return T && { type: 'tri', label: 'דו-ממד, ⅓', src: 'GPU', main: ser(T.T, T.psi) }; }
+    return null;
+  }
+  drawMap() {
+    if (!this.chMap || !this.el.isConnected) return;
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const acc = css('--accent'), good = css('--good'), muted = css('--muted'), bad = css('--bad');
+    const tc = this.tc(), known = !!tcRefFor(this.p), ref = this.refCurve(), ser = [];
+    if (ref) {
+      const col = ref.type === 'sharp' ? bad : css('--B');
+      ser.push({ x: ref.main.x, y: ref.main.y, color: col, width: 2 });
+      if (ref.alt) ser.push({ x: ref.alt.x, y: ref.alt.y, color: col, width: 1.5, dash: [4, 3] });
+    }
+    const S = this.series.slice(-300);
+    if (S.length > 1) ser.push({ x: S.map(r => r[1] / tc), y: S.map(r => r[3]), color: muted, width: 1.2 });
+    const st = this.st;
+    if (st) ser.push({ x: [st.T / tc], y: [st.psi], color: good, points: true, line: false, r: 6 });
+    const regions = known ? [{ x0: 0, x1: 1, color: css('--A'), alpha: .08, label: 'מסודרת', y: 0.5 }, { x0: 1, x1: 2.2, color: css('--B'), alpha: .05, label: 'מופרעת', y: 0.5 }] : [];
+    this.chMap.set(ser, { regions, vlines: known ? [{ x: 1, label: 'Tc' }] : [], legend: 'none' });
+    const ty = this.q('.tmap-type');
+    ty.innerHTML = ref ? `<span class="pill ${ref.type === 'sharp' ? 'sharp' : 'smooth'}">${ref.label}</span>` : '';
+    let cap;
+    if (!known) cap = 'לפרמטרים האלה אין T<sub>c</sub> ידוע – הנקודה הירוקה מראה רק את המצב הנוכחי.';
+    else {
+      const f = st ? st.T / tc : null, where = f === null ? '' : (Math.abs(f - 1) < 0.03 ? '<b>ממש על המעבר</b> – כאן התנודות הכי גדולות' : f < 1 ? 'מתחת למעבר: <b>פאזה מסודרת</b>' : 'מעל המעבר: <b>פאזה מופרעת</b>');
+      cap = (where ? '🟢 אתם כאן: ' + where + '. ' : '') +
+        (ref ? `הקו: שיווי משקל (${ref.src})${ref.alt ? `, המקווקו: ${ref.altName} – הפער ביניהם הוא היסטרזיס` : ''}. האפור: המסלול שלכם.` : 'האפור: המסלול שלכם.');
+    }
+    this.q('.tmap-cap').innerHTML = cap;
+  }
 
   drawCharts() {
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

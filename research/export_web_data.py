@@ -77,6 +77,19 @@ def main():
             print("  skip", key, ex); r = None
         if r:
             data[key] = json.loads(json.dumps(r, default=float))
+    # CuAu (fcc x=1/2, L1_0): half the replicas start ordered, half random -> two branches
+    cu = {}
+    rnd5 = lambda a: [round(float(v), 5) for v in a]
+    for L in (8, 12):
+        fn = f"data/cuau_L{L}.npz"
+        if os.path.exists(fn):
+            d = np.load(fn); E, P = d["E"], d["PSI"]; h = E.shape[1] // 2
+            cu[str(L)] = {"L": L, "N": int(d["N"]), "T": rnd5(d["T"]),
+                          "psi_ord": rnd5(P[:, :h].mean((1, 2))), "psi_rnd": rnd5(P[:, h:].mean((1, 2))),
+                          "e_ord": rnd5(E[:, :h].mean((1, 2))), "e_rnd": rnd5(E[:, h:].mean((1, 2)))}
+            print(f"  cuau         {L:<5} <- {fn}")
+    if cu:
+        data["cuau"] = cu
     # derived results: entropy from E(T), measured free-energy landscape, snapshot strip
     import analyze_derived as dv
     for key, f in (("entropy", dv.entropy), ("landscape", dv.landscape), ("snapshots", dv.snapshots)):
