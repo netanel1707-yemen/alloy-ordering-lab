@@ -2,27 +2,30 @@
  * Calm light theme (dark theme via [data-theme=dark]); amber = atom A, blue = atom B.
  */
 :root {
-  --font: 'Rubik', 'Segoe UI', 'Arial Hebrew', Arial, sans-serif;
+  /* classic look: a metals lab notebook. Cool paper, graphite ink, copper and zinc atoms, gold only for the transition */
+  --font: 'Assistant', 'Rubik', 'Segoe UI', 'Arial Hebrew', Arial, sans-serif;
+  --display: 'Frank Ruhl Libre', 'David', Georgia, serif;
   --mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
-  --bg: #f5f3ee;
-  --bg2: #ece8df;
-  --card: #ffffff;
-  --ink: #1f2430;
-  --ink2: #3c4354;
-  --muted: #747b8c;
-  --line: #e2ddd2;
-  --grid: #ece8e0;
-  --accent: #3d6fe0;
-  --accent-soft: #e6edfd;
-  --A: #e8a33d;
-  --B: #4c7ef3;
+  --bg: #f2f3f1;
+  --bg2: #e7e9e6;
+  --card: #fbfbfa;
+  --ink: #24272b;
+  --ink2: #3d4248;
+  --muted: #6c737b;
+  --line: #d6d9d5;
+  --grid: #e4e6e3;
+  --accent: #9a4f2a;
+  --accent-soft: #f1e4dc;
+  --gold: #c9a23a;
+  --A: #b5653a;
+  --B: #7d8e9c;
   --good: #2f9e6e;
   --warn: #d9822b;
   --bad: #d14b5a;
-  --canvas-bg: #faf8f4;
-  --canvas-bg-rgb: 250,248,244;
-  --shadow: 0 1px 2px rgba(30,30,40,.05), 0 6px 24px rgba(30,30,40,.06);
-  --r: 14px;
+  --canvas-bg: #f8f9f7;
+  --canvas-bg-rgb: 248,249,247;
+  --shadow: 0 1px 0 rgba(36,39,43,.06);
+  --r: 8px;
 }
 [data-theme=dark] {
   color-scheme: dark;
@@ -34,8 +37,8 @@
   --muted: #8e96a8;
   --line: #2a3244;
   --grid: #242b3b;
-  --accent: #6e95f5;
-  --accent-soft: #1f2a45;
+  --accent: #e0956a;
+  --accent-soft: #3a2a20;
   --canvas-bg: #141925;
   --canvas-bg-rgb: 20,25,37;
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
@@ -411,3 +414,66 @@ html[data-skin=forge] { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* forge: the furnace flares once when the simulation crosses Tc */
+@keyframes flare { 0% { box-shadow: 0 0 0 0 rgba(255,150,40,.0), 6px 6px 0 #000; } 25% { box-shadow: 0 0 40px 10px rgba(255,150,40,.75), 6px 6px 0 #000; } 100% { box-shadow: 0 0 0 0 rgba(255,150,40,0), 6px 6px 0 #000; } }
+@keyframes flarebig { 0% { box-shadow: 0 0 0 0 rgba(255,210,90,0), 6px 6px 0 #000; filter: brightness(1); } 15% { box-shadow: 0 0 70px 22px rgba(255,210,90,.9), 6px 6px 0 #000; filter: brightness(1.35); } 100% { box-shadow: 0 0 0 0 rgba(255,210,90,0), 6px 6px 0 #000; filter: brightness(1); } }
+[data-skin=forge] .lab-view.flare { animation: flare 1.1s steps(8); }
+[data-skin=forge] .lab-view.flare-big { animation: flarebig 1.1s steps(8); }
+[data-skin=forge] .lab-view canvas.c2d { image-rendering: pixelated; }
+
+/* phone: one-line header, icon-only buttons (their names stay for screen readers) */
+@media (max-width: 640px) {
+  header.top { padding: 8px 12px; gap: 6px; }
+  .brand { font-size: 15px; gap: 8px; white-space: nowrap; }
+  .brand small { display: none; }
+  .iconbtn { padding: 6px 9px; }
+  .iconbtn .lbl { display: none; }
+}
+
+/* ---- the transition band: the opening page's live hero (lattice + equilibrium curve + one big handle) ---- */
+.lab.band { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+.lab.band .lab-charts, .lab.band .minor, .lab.band .adv, .lab.band .bstep, .lab.band .seg[data-k=start], .lab.band .readout div:nth-child(3) { display: none; }
+.lab.band .lab-view { max-height: 460px; }
+.lab.band .ctl { order: -1; }
+.lab.band .tmap { order: -2; margin-top: 0; padding: 10px 14px; }
+.lab.band .tmap-box { height: 250px; }
+.lab.band .tmap-cap { font-size: 15px; color: var(--ink2); min-height: 2.9em; }
+.lab.band .tslider { padding: 12px 14px 4px; }
+.lab.band .tslider input[type=range] { height: 14px; }
+.lab.band .readout { grid-template-columns: 1fr 1fr; }
+@media (max-width: 980px) { .lab.band { grid-template-columns: 1fr; } .lab.band .tmap-box { height: 190px; } }
+/* crossing Tc: one flare (classic look) */
+@keyframes flarec { 0% { box-shadow: 0 0 0 0 rgba(201,162,58,0); } 25% { box-shadow: 0 0 0 6px rgba(201,162,58,.55); } 100% { box-shadow: 0 0 0 0 rgba(201,162,58,0); } }
+html:not([data-skin=forge]) .lab-view.flare, html:not([data-skin=forge]) .lab-view.flare-big { animation: flarec .9s ease-out; }
+
+/* ---- classic look: lab notebook (forge overrides all of this) ---- */
+html:not([data-skin=forge]) .chapter h1, html:not([data-skin=forge]) .chapter h2, html:not([data-skin=forge]) .chapter h3 { font-family: var(--display); font-weight: 700; letter-spacing: 0; }
+html:not([data-skin=forge]) .chapter h1 { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.15; }
+html:not([data-skin=forge]) .chapter h2 { font-size: 24px; }
+html:not([data-skin=forge]) body { font-size: 17px; line-height: 1.7; }
+html:not([data-skin=forge]) .chapter p, html:not([data-skin=forge]) .lead { max-width: 72ch; }
+/* fewer boxes: explanatory cards sit on the paper; only interactive things keep a frame */
+html:not([data-skin=forge]) .card { box-shadow: none; background: transparent; border-color: var(--line); }
+html:not([data-skin=forge]) .lab-view, html:not([data-skin=forge]) .chartbox, html:not([data-skin=forge]) .tmap { background: var(--card); border-radius: var(--r); }
+html:not([data-skin=forge]) .qcard, html:not([data-skin=forge]) details.deep { border-radius: 4px; }
+/* chapter divider: a row of diffraction spots, strong fundamentals with weak superlattice spots between them */
+html:not([data-skin=forge]) .chapter h2::before {
+  content: ''; display: block; height: 6px; margin-bottom: 14px; max-width: 220px;
+  background: radial-gradient(circle, var(--ink) 2.5px, transparent 3px) 0 50% / 36px 6px repeat-x,
+              radial-gradient(circle, var(--gold) 1.6px, transparent 2px) 18px 50% / 36px 6px repeat-x;
+  opacity: .55;
+}
+/* the transition gets the gold */
+html:not([data-skin=forge]) .tcmark, html:not([data-skin=forge]) .tq span { color: #8a6a12; }
+html:not([data-skin=forge]) .tq span { background: color-mix(in srgb, var(--gold) 18%, transparent); }
+
+/* less template chrome: chapter number lives in the menu, not above every title; the question label carries a small transition-curve mark */
+.kicker { display: none; }
+.tq span::before {
+  content: ''; display: inline-block; width: 16px; height: 10px; margin-inline-end: 6px; vertical-align: -1px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M1 1.5H6C8 1.5 8.5 8.5 10 8.5H15' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M1 1.5H6C8 1.5 8.5 8.5 10 8.5H15' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.brand small { border-inline-start: 1px solid var(--line); padding-inline-start: 10px; }

@@ -11,7 +11,7 @@
  *   'gas'     : molecule / empty site                          – "the same model is a lattice gas"
  */
 const PALETTE = {
-  A: [232, 163, 61], B: [76, 126, 243],
+  A: [181, 101, 58], B: [125, 142, 156],          // classic: copper / zinc (forge swaps in copper / gold)
   dom: [[232, 93, 117], [64, 184, 150], [242, 184, 75], [124, 108, 242]],
   faint: [150, 160, 180],
 };
@@ -51,6 +51,12 @@ class Render2D {
         if (!c) continue;
         g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
         if (mode === 'gas') { g.beginPath(); g.arc(x + cell / 2, y + cell / 2, cell * 0.38, 0, 7); g.fill(); }
+        else if (PALETTE.pixel && cell >= 7) {            // forge: each atom a little bevelled pixel tile
+          const s = cell - 1, b = Math.max(1, Math.round(cell / 7));
+          g.fillRect(x, y, s, s);
+          g.fillStyle = 'rgba(255,240,210,.35)'; g.fillRect(x, y, s, b); g.fillRect(x, y, b, s);
+          g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + s - b, s, b); g.fillRect(x + s - b, y, b, s);
+        }
         else g.fillRect(x, y, cell - gap, cell - gap);
       }
     } else {

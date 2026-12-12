@@ -18,12 +18,12 @@
     const prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
     main.innerHTML = `<section class="chapter">${ch.html()}
       <div class="chapnav">
-        ${next ? `<a class="btn primary" href="#${next.id}">הבא: ${next.title} ←</a>` : '<span></span>'}
-        ${prev ? `<a class="btn" href="#${prev.id}">→ ${prev.title}</a>` : '<span></span>'}
+        ${next ? `<a class="btn primary" href="#${next.id}">הבא: ${next.title}</a>` : '<span></span>'}
+        ${prev ? `<a class="btn" href="#${prev.id}">הקודם: ${prev.title}</a>` : '<span></span>'}
       </div>
       <footer>Alloy Ordering Lab · מודל איזינג + מונטה קרלו · כל המספרים בכלי מוסברים בפרק "מתחת למכסה".</footer></section>`;
     const h1 = main.querySelector('h1');
-    if (h1 && ch.tq) h1.insertAdjacentHTML('afterend', `<p class="tq"><span>🎯 השאלה על המעבר</span>${ch.tq}</p>`);
+    if (h1 && ch.tq) h1.insertAdjacentHTML('afterend', `<p class="tq"><span>השאלה על המעבר</span>${ch.tq}</p>`);
     const slot = main.querySelector('.labslot');
     queueMicrotask(() => a11y(main));
     if (slot && ch.preset) lab.mount(slot, ch.preset);

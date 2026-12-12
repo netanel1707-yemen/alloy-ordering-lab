@@ -11,17 +11,18 @@
   const root = document.documentElement;
   const urlSkin = (location.search.match(/[?&]skin=(forge|classic)/) || [])[1];
   let skin = urlSkin || localStorage.getItem('skin') || 'forge';
-  const CLASSIC_PAL = { A: PALETTE.A.slice(), B: PALETTE.B.slice() };
-  const FORGE_PAL = { A: [205, 104, 62], B: [242, 197, 92] };          // copper, gold
+  const CLASSIC_PAL = { A: PALETTE.A.slice(), B: PALETTE.B.slice(), dom: PALETTE.dom.map(c => c.slice()), faint: PALETTE.faint.slice() };
+  // copper, gold; ordered domains in metal colours (copper, gold, verdigris patina, tin); the rest dark iron
+  const FORGE_PAL = { A: [205, 104, 62], B: [242, 197, 92], dom: [[214, 110, 64], [242, 197, 92], [86, 170, 150], [190, 198, 210]], faint: [88, 76, 68] };
 
   function applySkin(rerender) {
     root.dataset.skin = skin;
     const P = skin === 'forge' ? FORGE_PAL : CLASSIC_PAL;
-    PALETTE.A = P.A.slice(); PALETTE.B = P.B.slice();
+    PALETTE.A = P.A.slice(); PALETTE.B = P.B.slice(); PALETTE.dom = P.dom.map(c => c.slice()); PALETTE.faint = P.faint.slice(); PALETTE.pixel = skin === 'forge';
     const b = document.getElementById('skin');
-    if (b) b.textContent = skin === 'forge' ? '📘 מצב קלאסי' : '🔥 עולם הנפחייה';
+    if (b) b.innerHTML = skin === 'forge' ? '<span class="ic" aria-hidden="true">📘</span><span class="lbl">מצב קלאסי</span>' : '<span class="ic" aria-hidden="true">🔥</span><span class="lbl">עולם הנפחייה</span>';
     const sub = document.querySelector('.brand small');
-    if (sub) sub.textContent = skin === 'forge' ? '· הנפחייה של האלכימאי' : '· מעבר פאזה סדר–אי-סדר במודל איזינג';
+    if (sub) sub.textContent = skin === 'forge' ? 'הנפחייה של האלכימאי' : 'מעבר פאזה סדר–אי-סדר במודל איזינג';
     if (rerender) window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
   applySkin(false);
@@ -48,7 +49,7 @@
     const k = main.querySelector('.kicker');
     if (k) k.textContent = k.textContent.replace(/^פרק/, 'שלב');
     const tq = main.querySelector('.tq span');
-    if (tq) tq.textContent = '📜 המשימה';
+    if (tq) tq.textContent = 'המשימה';
     if (id === 'intro') { const lead = main.querySelector('.lead'); if (lead) lead.insertAdjacentHTML('afterend', LETTER); }
   });
 
@@ -108,6 +109,13 @@
     if (t.closest('.bquench')) unlock('quench');
   });
 
+  // one orchestrated moment: crossing Tc makes the furnace flare (a bigger burst when the transition is sharp)
+  function spark(el, sharp) {
+    const v = el.querySelector('.lab-view'); if (!v) return;
+    v.classList.remove('flare', 'flare-big'); void v.offsetWidth;
+    v.classList.add(sharp ? 'flare-big' : 'flare');
+    setTimeout(() => v.classList.remove('flare', 'flare-big'), 1200);
+  }
   // watching the simulation: the furnace colour and the transition achievements
   const near = (a, b) => Math.abs(a - b) < 0.02;
   let side = null, sysKey = '', edgeT = 0, lastAt = 0, hist = [], wasHot = false;
@@ -122,7 +130,7 @@
     if (lab.r2 && lab.r2.mode === 'spin') unlock('magnet');
     if (known) {
       const s = f < 0.97 ? 'below' : f > 1.03 ? 'above' : side;
-      if (side && s && s !== side) unlock('cross');
+      if (side && s && s !== side) { unlock('cross'); spark(lab.el, p.lattice === 'fcc'); }
       side = s;
       edgeT = Math.abs(f - 1) < 0.025 ? edgeT + dt : 0;
       if (edgeT > 6) unlock('edge');

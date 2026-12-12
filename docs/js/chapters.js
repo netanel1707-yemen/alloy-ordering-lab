@@ -367,17 +367,16 @@ function landscapeSetup(root) {
 const CHAPTERS = [
 // ============================================================================ 0
 { id: 'intro', tq: 'מה זה מעבר פאזה, ואיך רואים אותו?', group: 'פתיחה', title: 'מעבר הפאזה במבט אחד',
-  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'species', tab: 'time', autorun: true , task: "לחצו ▶ הפעל, ואז גררו את הטמפרטורה מעבר לסימון T<sub>c</sub> וצפו בלוח השחמט מתפרק." },
+  preset: { lattice: 'square', L: 32, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'species', tab: 'time', autorun: true, band: true, task: "גררו את הטמפרטורה מעבר לסימון T<sub>c</sub>, וצפו בלוח השחמט מתפרק ובנקודה שעל העקומה." },
   html: () => `
   <div class="kicker">פרק 0 · פתיחה</div>
   <h1>מעבר פאזה: כשסגסוגת מאבדת את הסדר</h1>
   <p class="lead">כשמחממים פליז (נחושת+אבץ) מעל ‎~740 K האטומים מאבדים את הסדר שלהם – בלי להתיך, בלי לשנות צורה – <b>בהדרגה</b>.
   ב-Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. זה הנושא של הכלי: <b>מעבר הפאזה</b> – איפה הוא קורה, האם הוא חד או חלק, מה קורה לתנודות לידו, ולמה.
   הכול יוצא ממודל אחד פשוט: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
-  ${heroHTML('מעבר הפאזה במבט אחד')}
-  ${stripHTML(true)}
-  <h2>נסו בעצמכם: חצו את T<sub>c</sub></h2>
   <div class="labslot"></div>
+  ${heroHTML('שני סוגי מעבר: רציף וחד')}
+  ${stripHTML(true)}
   <h2>חמש שאלות על מעבר הפאזה</h2>
   <div class="qgrid">
     <a class="qcard" href="#transition2d"><span class="qn">1</span><b>איפה הוא קורה, ומה משתנה?</b><small>הסדר, האנרגיה, ומה קורה בקור מוחלט ובחום אינסופי · פרק 2</small></a>

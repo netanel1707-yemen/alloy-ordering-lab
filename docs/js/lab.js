@@ -178,6 +178,7 @@ class Lab {
   // ------------------------------------------------------------------ public
   mount(slot, preset = {}) {
     slot.appendChild(this.el);
+    this.el.classList.toggle('band', !!preset.band);
     if ('task' in preset || !preset.reload) { const t = this.q('.task'); t.hidden = !preset.task; t.innerHTML = preset.task ? '<b>נסו:</b> ' + preset.task : ''; }
     const need = ['lattice', 'L', 'xA', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
     if (preset.color) this.clickSeg('color', preset.color);
