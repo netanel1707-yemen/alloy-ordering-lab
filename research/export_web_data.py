@@ -92,7 +92,7 @@ def main():
         data["cuau"] = cu
     # derived results: entropy from E(T), measured free-energy landscape, snapshot strip
     import analyze_derived as dv
-    for key, f in (("entropy", dv.entropy), ("landscape", dv.landscape), ("snapshots", dv.snapshots)):
+    for key, f in (("entropy", dv.entropy), ("landscape", dv.landscape), ("snapshots", dv.snapshots), ("snapshots_dense", dv.snapshots_dense), ("autocorr", dv.autocorr)):
         r = f()
         if r:
             data[key] = json.loads(json.dumps(r, default=float))

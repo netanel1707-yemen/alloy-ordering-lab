@@ -59,6 +59,7 @@ class Lab {
           <div class="big" title="סדר ארוך-טווח: 1 = סדר מושלם, 0 = אין סדר"><label>סדר ψ</label><b class="rpsi">–</b><i class="bar"><i class="barfill"></i></i></div>
           <div title="צעדי מונטה קרלו: ניסיון החלפה אחד לכל אטום"><label>זמן (MCS)</label><b class="rt">0</b></div>
         </div>
+        <p class="perfnote cap" hidden></p>
         <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> <span class="kel"></span></div>
         <div class="tmap" title="מפת המעבר: עקומת שיווי המשקל של המערכת הזו, והמקום של הסימולציה עליה">
           <div class="tmap-head"><b>מפת המעבר</b><span class="tmap-type"></span></div>
@@ -150,7 +151,7 @@ class Lab {
     q('.bcool').onclick = () => this.ramp(-1);
     q('.bquench').onclick = () => { const tc = this.tc(); this.engine.send('randomize'); this.resetSeries(); this.setT(0.4 * tc, true); this.run(); };
     q('.selLat').onchange = e => { const lat = e.target.value; this.load({ lattice: lat, ...this.defaultsFor(lat), Tr: 0.8 }); };
-    q('.selL').onchange = e => this.load({ L: +e.target.value });
+    q('.selL').onchange = e => { q('.perfnote').hidden = true; this.load({ L: +e.target.value }); };
     q('.selX').onchange = e => this.load({ xA: +e.target.value });
     q('.selDyn').onchange = e => { this.p.local = e.target.value === 'local'; this.engine.send('set', { local: this.p.local }); };
     q('.sJ2').oninput = e => { q('.oJ2').textContent = e.target.value; this.p.J2 = +e.target.value; this.engine.send('set', { J2: this.p.J2 }); };
@@ -178,7 +179,7 @@ class Lab {
   // ------------------------------------------------------------------ public
   mount(slot, preset = {}) {
     slot.appendChild(this.el);
-    this.el.classList.toggle('band', !!preset.band);
+    this.el.classList.toggle('band', !!preset.band); this.q('.perfnote').hidden = true;
     if ('task' in preset || !preset.reload) { const t = this.q('.task'); t.hidden = !preset.task; t.innerHTML = preset.task ? '<b>נסו:</b> ' + preset.task : ''; }
     const need = ['lattice', 'L', 'xA', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
     if (preset.color) this.clickSeg('color', preset.color);
@@ -194,6 +195,7 @@ class Lab {
 
   load(preset) {
     const { autorun, color, tab, reload, Tr, task, ...rest } = preset;
+    this._ema = null; this._nf = 0; this.rampDir = 0; if (this.el) this.rampUI();
     Object.assign(this.p, rest);
     const tc = this.tc();
     if (Tr !== undefined) this.p.T = Tr * tc;
@@ -218,6 +220,7 @@ class Lab {
     m.style.display = tcRefFor(this.p) ? '' : 'none';
   }
   setT(T, moveSlider) {
+    if (this.rampDir) { this.rampDir = 0; this.rampUI(); this.engine.send('set', { ramp: 0 }); }
     if (this.scanning) this.scanEnd('הסריקה בוטלה (שיניתם טמפרטורה)');
     this.p.T = T; this.engine.send('set', { T, ramp: 0 }); this.ehist = [];
     if (moveSlider) this.updateTSlider(); else this.q('.oT').textContent = T.toFixed(3);
@@ -230,9 +233,13 @@ class Lab {
     const mcs = Math.max(4000, 25 * (this.mps || 1000));
     const rate = dir * (this.tMax() - 0.02 * this.tc()) / mcs;
     this.engine.send('set', { ramp: rate, Tlo: 0.02 * this.tc(), Thi: this.tMax() }); this.run();
+    this.rampDir = dir; this.rampUI();
   }
+  // the slow heat / cool button stays pressed while the ramp runs
+  rampUI() { this.q('.bheat').classList.toggle('on', this.rampDir > 0); this.q('.bcool').classList.toggle('on', this.rampDir < 0);
+    this.q('.bheat').setAttribute('aria-pressed', this.rampDir > 0); this.q('.bcool').setAttribute('aria-pressed', this.rampDir < 0); }
   run() { this.running = true; this.engine.send('run'); this.ui(); }
-  pause() { this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
+  pause() { this.rampDir = 0; this.rampUI(); this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
   scanEnd(msg) { this.scanning = false; this.q('.scanstat').textContent = msg; }
   ui() {
     const b = this.q('.bplay'); b.textContent = this.running ? '⏸ השהה' : '▶ הפעל';
@@ -285,6 +292,7 @@ class Lab {
       this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
       this.q('.kel').innerHTML = k ? ` · <span class="ltr">${k.name} ≈ ${Math.round(m.T * k.K)} K</span>` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
+      if (this.rampDir && (m.T >= this.tMax() - 1e-6 || m.T <= 0.02 * tc + 1e-6)) { this.rampDir = 0; this.rampUI(); }   // ramp reached the end
       if (m.spins) { this.spins = m.spins; this.draw(); }
       (this.listeners || []).forEach(f => f(m, this));
       window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
@@ -306,7 +314,25 @@ class Lab {
     if (m.type === 'stopped') { this.running = false; this.ui(); }
   }
 
-  draw() { if (!this.info || !this.spins) return; (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins); }
+  draw() {
+    if (!this.info || !this.spins) return;
+    const t0 = performance.now();
+    (this.info.dim === 3 ? this.r3 : this.r2).draw(this.spins);
+    if (this.info.dim === 3 && this.running) this.perfGuard(performance.now() - t0);
+  }
+  // slow computer: if drawing the 3D lattice keeps taking > 45 ms a frame, step down to the next smaller lattice (once per size)
+  perfGuard(ms) {
+    this._ema = this._ema == null ? ms : 0.9 * this._ema + 0.1 * ms;
+    this._nf = (this._nf || 0) + 1;
+    if (this._nf < 30 || this._ema < 45) return;
+    const Ls = [...this.q('.selL').options].map(o => +o.value), i = Ls.indexOf(this.p.L);
+    if (i <= 0) return;
+    const L = Ls[i - 1], old = this.p.L; this._ema = null; this._nf = 0;
+    const T = this.p.T, run = this.running;
+    this.load({ L, T }); if (run) this.run();
+    const n = this.q('.perfnote'); n.hidden = false;
+    n.textContent = `הסריג הוקטן מ-L=${old} ל-L=${L}, כי התצוגה התלת-ממדית איטית במחשב הזה. אפשר להחזיר ב"הגדרות מתקדמות".`;
+  }
   drawChartsThrottled() { const now = performance.now(); if (now - (this._lc || 0) > 120) { this._lc = now; this.drawCharts(); this.drawMap(); } }
 
   // ---- the transition map: equilibrium psi(T/Tc) of the system on screen + "you are here" + recent path

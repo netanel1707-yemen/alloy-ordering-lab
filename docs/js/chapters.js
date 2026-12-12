@@ -9,7 +9,7 @@ const PAL = () => [css('--s1'), css('--s3'), css('--s2'), css('--good'), css('--
 
 function chartIn(root, sel, opt, series, extra) {
   const cv = root.querySelector(sel); if (!cv) return;
-  const c = new Chart(cv, opt); c.set(series, extra); return c;
+  const c = new Chart(cv, opt); c.set(series, extra); cv.__chart = c; return c;
 }
 function noData(root, sel, txt = 'נתוני המחקר עבור גרף זה עדיין בריצה על ה-GPU ויתווספו בעדכון הבא.') {
   const cv = root.querySelector(sel); if (cv) cv.parentElement.innerHTML = `<div class="cap" style="padding:20px">${txt}</div>`;
@@ -75,6 +75,11 @@ function modelBox(yes, no) {
 }
 // the preset goes into an HTML attribute: escape it so quotes in a hint text cannot break the markup
 const attr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+// "guess first": a question with 2-3 options; the explanation (and optionally a run button) opens after a choice
+const predict = (q, opts, ok, why, run = '') => `<div class="predict" role="group" aria-label="שאלת ניחוש">
+  <p class="pq"><b>נחשו קודם:</b> ${q}</p>
+  <div class="popts">${opts.map((o, i) => `<button class="btn popt"${i === ok ? ' data-ok="1"' : ''}>${o}</button>`).join('')}</div>
+  <div class="pans" hidden aria-live="polite"><b class="pverdict"></b> ${why} ${run}</div></div>`;
 const showme = (label, preset) => `<button class="btn small showme" data-preset="${attr(JSON.stringify(preset))}">▶ הראה לי: ${label}</button>`;
 
 
@@ -85,7 +90,8 @@ function heroHTML(title = 'הגרף של מעבר הפאזה') {
   return `<div class="hero card">
     <div class="hero-head"><h2>${title}</h2>
       <span class="hero-now">הסימולציה עכשיו: <b class="hnow">–</b></span></div>
-    <div class="charts"><div class="chartbox tall"><canvas class="hero1"></canvas></div><div class="chartbox tall"><canvas class="hero2"></canvas></div></div>
+    <div class="charts"><div class="chartbox tall hero1box"><canvas class="hero1"></canvas><div class="hsnap" hidden aria-hidden="true"><canvas></canvas><small></small></div></div><div class="chartbox tall"><canvas class="hero2"></canvas></div></div>
+    <p class="cap hsnaphint">העבירו את העכבר על גרף פרמטר הסדר כדי לראות איך הסריג נראה באותה טמפרטורה.</p>
     <div class="hero-keys">
       <span><i style="background:var(--s1)"></i><b>מעבר רציף ("חלק")</b> – הסדר דועך בהדרגה עד אפס ב-T<sub>c</sub> (פליז β)</span>
       <span><i style="background:var(--s2)"></i><b>מעבר מסדר ראשון ("חד")</b> – הסדר קופץ לאפס בבת אחת (Cu₃Au)</span>
@@ -116,6 +122,7 @@ function heroSetup(root, lab) {
     ch1.set(ser, { regions, vlines: [{ x: 1, label: 'Tc' }], legend: 'bl' });   // bottom-left corner is empty (ordered phase, psi = 1 is at the top)
   };
   draw(null);
+  heroSnap(root, ch1);
   let last = 0;
   lab.listen(m => { const now = performance.now(); if (now - last < 150) return; last = now;
     if (!root.isConnected) return; draw(m);
@@ -233,18 +240,40 @@ function stripHTML(compact = false) {
   <div class="strip"></div>
   <p class="cap stripcap"></p>`;
 }
+// draw one GPU snapshot (staggered bits) into a canvas, in the domain colours of the current look
+function snapCanvas(fr, L, cv = document.createElement('canvas')) {
+  const raw = atob(fr.bits), col = [PALETTE.dom[0], PALETTE.dom[1]]; cv.width = cv.height = L;
+  const img = cv.getContext('2d').createImageData(L, L);
+  for (let n = 0; n < L * L; n++) {
+    const bit = (raw.charCodeAt(n >> 3) >> (7 - (n & 7))) & 1, c = col[bit];
+    img.data.set([c[0], c[1], c[2], 255], 4 * n);
+  }
+  cv.getContext('2d').putImageData(img, 0, 0);
+  return cv;
+}
+// hover on the order-parameter graph: show the lattice at that T/Tc (dense GPU snapshots, square lattice)
+function heroSnap(root, ch) {
+  const S = R().snapshots_dense || R().snapshots, box = root.querySelector('.hsnap'), cvs = ch && ch.cv;
+  if (!S || !box || !cvs) { const h = root.querySelector('.hsnaphint'); if (h) h.hidden = true; return; }
+  const pic = box.querySelector('canvas'), lab = box.querySelector('small');
+  let shown = -1;
+  const hide = () => { box.hidden = true; shown = -1; };
+  cvs.addEventListener('mouseleave', hide);
+  cvs.addEventListener('mousemove', e => {
+    const r = cvs.getBoundingClientRect(), px = e.clientX - r.left, f = ch.xAt(px);
+    if (f == null) return hide();
+    let k = 0; S.frames.forEach((fr, i) => { if (Math.abs(fr.f - f) < Math.abs(S.frames[k].f - f)) k = i; });
+    if (k !== shown) { shown = k; const fr = S.frames[k]; snapCanvas(fr, S.L, pic);
+      lab.innerHTML = `<span class="ltr">T/T<sub>c</sub> = ${fr.f}, ψ = ${fr.psi.toFixed(2)}</span><br>סריג ריבועי ${S.L}×${S.L} (GPU)`; }
+    box.hidden = false;
+    box.style.left = (px > r.width / 2 ? Math.max(4, px - 150) : Math.min(r.width - 142, px + 14)) + 'px';
+  });
+}
 function stripSetup(root, lab) {
   const box = root.querySelector('.strip'), S = R().snapshots; if (!box) return;
   if (!S) { box.innerHTML = '<div class="cap">התמונות עדיין מחושבות על ה-GPU.</div>'; return; }
-  const col = [[232, 93, 117], [64, 184, 150]];
   for (const fr of S.frames) {
-    const raw = atob(fr.bits), L = S.L, cv = document.createElement('canvas'); cv.width = cv.height = L;
-    const img = cv.getContext('2d').createImageData(L, L);
-    for (let n = 0; n < L * L; n++) {
-      const bit = (raw.charCodeAt(n >> 3) >> (7 - (n & 7))) & 1, c = col[bit];
-      img.data.set([c[0], c[1], c[2], 255], 4 * n);
-    }
-    cv.getContext('2d').putImageData(img, 0, 0);
+    const cv = snapCanvas(fr, S.L);
     const fig = document.createElement('figure');
     fig.title = 'לחצו כדי להריץ את הסימולציה בטמפרטורה הזו';
     fig.className = 'frame' + (fr.f < 1 ? ' below' : fr.f > 1 ? ' above' : ' at');
@@ -543,6 +572,10 @@ const CHAPTERS = [
     <div class="card" data-tr="1.0"><h4>ליד המעבר</h4><div class="tt">T ≈ Tc</div><p><b>תנודות ענק</b>: איים מסודרים בכל הגדלים, נוצרים ונעלמים. אין "גודל אופייני" – התמונה פרקטלית.</p></div>
     <div class="card" data-tr="2.2"><h4>חם מאוד</h4><div class="tt">T → ∞</div><p>רק אנטרופיה: <b>תמיסה אקראית</b>, ψ = 0, α₁ → 0. אנטרופיית ערבוב k<sub>B</sub>ln2 לאתר.</p></div>
   </div>
+  ${predict('מעל T<sub>c</sub> פרמטר הסדר ψ הוא אפס. האם נשאר בסגסוגת סדר כלשהו?',
+    ['לא, הפיזור אקראי לגמרי', 'כן, סדר קצר-טווח: שכנים מעדיפים להיות מסוג שונה', 'כן, סדר ארוך-טווח חלש'], 1,
+    'אין סדר ארוך-טווח (ψ = 0), אבל כל אטום עדיין מעדיף שכנים מהסוג השני. זה סדר קצר-טווח, והוא נמדד ב-α₁ &lt; 0. הוא נעלם רק בחום גבוה מאוד, ובניסויי פיזור הוא מופיע כ"ענן" רחב סביב קווי הסופר-סריג. השדה הממוצע לא רואה אותו בכלל.',
+    showme('סריג ריבועי ב-1.2 T<sub>c</sub>, עקבו אחרי α₁', { lattice: 'square', L: 48, xA: 0.5, Tr: 1.2, init: 'random', reload: true, tab: 'time', autorun: true }))}
   <div class="labslot"></div>
   <div class="callout"><b>נסו:</b> בחרו "🌡 מול טמפרטורה" ולחצו "סרוק בקירור ↓". הסימולציה תמדוד <span class="ltr">ψ(T)</span> ו-<span class="ltr">C(T)</span> נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (כתום) ולתאוריית השדה הממוצע (מקווקו).</div>
   <h2>מעל T<sub>c</sub>: אין סדר – ויש סדר</h2>
@@ -607,7 +640,8 @@ const CHAPTERS = [
     <br><b>למה ψ נמוך אחרי התחלה אקראית ב-fcc?</b> כל תחום מסודר בפני עצמו, אבל בווריאנט אחר, ו-ψ מתמצע על כל הסריג. במודל שכנים-ראשונים הגבולות בין התחומים כמעט "חינמיים", ולכן הם לא נעלמים. האנרגיה (ולא ψ) מראה שהסגסוגת כמעט מסודרת לגמרי.</div>
   <h2>דיאגרמת פאזות: מה קורה כשמשנים את ההרכב <span class="pill data">GPU</span></h2>
   <p>עד עכשיו ההרכב היה "מדויק" (¼ או ½). כאן סרקנו הרכבים שונים, ובכל אחד מדדנו את הטמפרטורה שבה הסדר נעלם. כך נבנית <b>דיאגרמת פאזות T–x</b>, כמו בספרי הסגסוגות.</p>
-  <div class="charts"><div class="chartbox tall"><canvas class="pd1"></canvas></div><div class="chartbox tall"><canvas class="pd2"></canvas></div></div>
+  <div class="charts"><div class="chartbox tall pdclick"><canvas class="pd1"></canvas></div><div class="chartbox tall pdclick"><canvas class="pd2"></canvas></div></div>
+  <p class="cap"><b>לחצו על נקודה בדיאגרמה</b> (הרכב וטמפרטורה), והסימולציה למטה תרוץ שם. למשל: מתחת לכיפה רואים סדר, מעליה אי-סדר, ובין הכיפות של fcc (סביב x ≈ 0.35–0.4) הסדר חלש.</p>
   <div class="grid2">
     <div class="card"><h3 style="margin-top:0">fcc (Cu–Au): שתי כיפות</h3>
       <p>כיפה סביב x=¼ (Cu₃Au, ‏L1₂), כיפה סביב x=½ (CuAu, ‏L1₀), ועמק ביניהן. זו הצורה של הדיאגרמה הניסיונית של Cu–Au – מתוך פרמטר אחד, J.</p>
@@ -619,7 +653,7 @@ const CHAPTERS = [
   <div class="callout warn"><b>חשיבה ביקורתית:</b> הסריג כאן קטן (L=8) ורשת הטמפרטורות גסה, כך שזו <b>מפה איכותית</b>. נקודות <b>חלולות</b>: בהרכבים האלה הסדר לא התפתח במלואו גם בקור (ψ&lt;0.7), כי מתחת לקו יש בפועל תערובת של שתי פאזות, ולכן ה-T<sub>c</sub> שם פחות אמין. הקריטריון: הטמפרטורה שבה ψ יורד לחצי מערכו בקור.</div>
   ${modelBox(['מבנה B2 ו-L1₂ נכון מתוך J בלבד', 'תסכול ב-fcc ותחומים אנטי-פאזה', 'צורת דיאגרמת הפאזות של Cu–Au (שתי כיפות)'],
      ['CuAu האמיתי מתעוות לטטרגונלי – הסריג כאן קשיח', 'אנרגיית גבולות אנטי-פאזה תלויה בשכנים שניים (J₂)', 'אי-סימטריה בין x ל-1−x (CuAu₃) חסרה', 'T בקלווין רק בכיול: נקודה ניסויית אחת למבנה'])}`,
-  setup(root) {
+  setup(root, lab) {
     const D = R(), [c0, c1, c2, , cm] = PAL(), P = D.phase_diagram;
     if (!P) { noData(root, '.pd1'); noData(root, '.pd2'); return; }
     const pts = (arr, ok) => arr.filter(p => (p.psi_low >= 0.7) === ok && isFinite(p.T_psi));
@@ -637,6 +671,20 @@ const CHAPTERS = [
       const q = P.bcc.find(p => Math.abs(p.x - 0.2) < 1e-6);
       if (q) root.querySelector('.pdgap').textContent = `ב-x=0.2 הוא מנבא ${(4 * 0.2 * 0.8 * 6.3544).toFixed(2)}, ונמדד ${q.T_psi.toFixed(2)}.`;
     } else noData(root, '.pd2');
+    // click on the diagram: run the live simulation at that composition and temperature
+    [['.pd1', 'fcc', 8], ['.pd2', 'bcc', 10]].forEach(([sel, lattice, L]) => {
+      const cv = root.querySelector(sel), ch = cv && cv.__chart; if (!ch) return;
+      cv.style.cursor = 'crosshair'; cv.tabIndex = 0;
+      cv.setAttribute('aria-label', cv.getAttribute('aria-label') + '. לחיצה מריצה את הסימולציה בנקודה הזו');
+      cv.addEventListener('click', e => {
+        const r = cv.getBoundingClientRect(), x = ch.xAt(e.clientX - r.left), T = ch.yAt(e.clientY - r.top);
+        if (x == null || T == null || T <= 0) return;
+        const xA = Math.min(0.5, Math.max(0.1, Math.round(x * 20) / 20));
+        lab.mount(root.querySelector('.labslot'), { lattice, L, xA, J1: 1, J2: 0, T, init: 'random', color: 'domain', tab: 'time', reload: true, autorun: true,
+          task: `${lattice === 'fcc' ? 'fcc' : 'bcc'}, x = ${xA}, T = ${T.toFixed(2)} J. מתחת לכיפה הסדר יופיע (תחומים בצבע אחיד), מעליה לא.` });
+        lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      });
+    });
   } },
 
 // ============================================================================ 4
@@ -679,6 +727,10 @@ const CHAPTERS = [
     <p><b>בקלווין:</b> עם הכיול <span class="ltr">T<sub>c</sub> ≈ 663 K</span>, החום הכמוס במודל הוא <span class="lhK"></span> לכל מול אטומים (יחידת Cu₃Au מכילה 4 אטומים). ערכים ניסויים שפורסמו לאנתלפיית אי-הסדר הם כמה kJ/mol, והם כוללים גם את השינוי ההדרגתי סביב המעבר ותרומות של ויברציות. לכן ההשוואה היא בסדר גודל בלבד, ותלויה בבסיס (מול אטומים או מול Cu₃Au). הכיול נשען על נקודה ניסויית אחת (T<sub>c</sub>), ולכן גם המספר בקלווין הוא הערכה.</p></div></details>
   <h2>נסו בעצמכם <span class="pill livep">חי</span></h2>
   <p>הסימולציה מוכנה ב-Cu₃Au קצת מעל T<sub>c</sub>, מתחילה מסדר מושלם ומציגה היסטוגרמה. נסו: חממו לאט / קררו לאט ושימו לב לטמפרטורה שבה הסדר נעלם בכל כיוון.</p>
+  ${predict('חיממנו את Cu₃Au עד שהסדר נעלם. עכשיו מקררים אותו לאט. באיזו טמפרטורה הסדר יחזור?',
+    ['בדיוק ב-T<sub>c</sub>, כמו בחימום', 'מעל T<sub>c</sub>', 'מתחת ל-T<sub>c</sub>'], 2,
+    'במעבר חד יש מחסום בין שתי הפאזות, וצריך "גרעין" של הפאזה המסודרת כדי להתחיל. לכן הסגסוגת נשארת מופרעת גם מתחת ל-T<sub>c</sub> (קירור-על), והסדר חוזר רק נמוך יותר. זו ההיסטרזיס. במעבר רציף אין מחסום, והסדר חוזר באותה טמפרטורה.',
+    showme('Cu₃Au בקירור איטי מעל T<sub>c</sub>', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.12, init: 'random', reload: true, tab: 'time', autorun: true, ramp: -1 }))}
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
     ${showme('Cu₃Au בחימום (מסדר)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', reload: true, tab: 'time', autorun: true })}
     ${showme('פליז β ליד Tc', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', reload: true, tab: 'hist', autorun: true })}
@@ -746,6 +798,9 @@ const CHAPTERS = [
   <p>סריג 96×96 ממש ב-T<sub>c</sub>, בצביעת תחומים: איים מסודרים בכל הגדלים, נוצרים ונעלמים.</p>
   <div class="labslot"></div>
   <h2>תלות בגודל הסריג: חום סגולי = תנודות האנרגיה</h2>
+  ${predict('מגדילים את הסריג פי 4. מה יקרה לשיא של החום הסגולי ליד T<sub>c</sub>?',
+    ['יישאר אותו דבר', 'יגדל ויהיה צר יותר', 'יקטן ויתרחב'], 1,
+    'החום הסגולי הוא תנודות האנרגיה, וליד T<sub>c</sub> התנודות מוגבלות רק בגודל הסריג. סריג גדול יותר מאפשר איים גדולים יותר, ולכן השיא גדל ומתחדד. בסריג אינסופי הוא מתבדר. הגרף שמתחת מראה את זה בנתוני ה-GPU.')}
   <div class="eq">C = (⟨E²⟩ − ⟨E⟩²) / (k<sub>B</sub>T²)          χ = N(⟨ψ²⟩ − ⟨ψ⟩²) / (k<sub>B</sub>T)</div>
   <p>זה <b>משפט תנודה–דיסיפציה</b>: גודל התגובה (כמה חום צריך כדי לחמם) שווה לגודל התנודות הספונטניות. וזה גם בדיוק <b>איך הסימולציה מחשבת</b> את C ו-χ – מהשונות של הדגימות.</p>
   <div class="charts"><div class="chartbox tall"><canvas class="f1"></canvas></div><div class="chartbox tall"><canvas class="f2"></canvas></div></div>

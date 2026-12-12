@@ -60,6 +60,7 @@ class Chart {
     const lx = v => this.opt.xlog ? Math.log10(v) : v;
     const X = v => m.l + (lx(v) - lx(x0)) / (lx(x1) - lx(x0)) * pw;
     const Y = v => m.t + ph - (v - y0) / (y1 - y0) * ph;
+    this.geom = { m, pw, ph, x0, x1, y0, y1 };            // for xAt(): pixel -> data x
     g.font = font; g.direction = 'ltr';
 
     // grid + ticks
@@ -161,5 +162,7 @@ class Chart {
       }
     }
   }
+  yAt(py) { const G = this.geom; if (!G) return null; const f = 1 - (py - G.m.t) / G.ph; return f < 0 || f > 1 ? null : G.y0 + f * (G.y1 - G.y0); }
+  xAt(px) { const G = this.geom; if (!G || this.opt.xlog) return null; const f = (px - G.m.l) / G.pw; return f < 0 || f > 1 ? null : G.x0 + f * (G.x1 - G.x0); }
   fmt(v) { const a = Math.abs(v); if (a === 0) return '0'; if (a >= 1e4 || a < 1e-3) return v.toExponential(1); return (+v.toPrecision(4)).toString(); }
 }

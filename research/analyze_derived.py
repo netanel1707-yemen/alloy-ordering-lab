@@ -170,5 +170,15 @@ def snapshots():
     return json.load(open(p)) if os.path.exists(p) else None
 
 
+def snapshots_dense():
+    p = "data/snapshots_dense.json"
+    return json.load(open(p)) if os.path.exists(p) else None
+
+
+def autocorr():
+    p = "data/autocorr.json"
+    return json.load(open(p)) if os.path.exists(p) else None
+
+
 if __name__ == "__main__":
     entropy(); landscape()
