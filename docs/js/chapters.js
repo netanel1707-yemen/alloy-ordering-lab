@@ -132,6 +132,23 @@ function heroSetup(root, lab) {
     root.querySelector('.hnow').textContent = `T/Tc = ${(m.T / lab.tc()).toFixed(2)},  ψ = ${m.psi.toFixed(2)} — ${m.T < lab.tc() ? 'מתחת למעבר' : 'מעל המעבר'}`; });
 }
 
+// ---------------------------------------------------------------- critical slowing down (autocorrelation time vs T)
+function acSetup(root) {
+  const A = R().autocorr, el = root.querySelector('.ac1'); if (!el) return;
+  if (!A) { noData(root, '.ac1'); root.querySelector('.actext').textContent = ''; return; }
+  const [c0, c1, c2] = PAL(), cols = [c0, c2, c1];
+  const ser = A.runs.map((r, i) => ({ name: `L=${r.L}`, x: r.f, y: r.tau_psi, color: cols[i % 3], points: true }));
+  const top = Math.max(...A.runs.flatMap(r => r.tau_psi)) * 1.1;
+  chartIn(root, '.ac1', { x: 'T / Tc', y: 'τ (MCS)', yr: [0, top], title: 'זמן האוטוקורלציה של ψ (סריג ריבועי, דינמיקת Kawasaki)' }, ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'tl' });
+  const pk = A.runs.map(r => { const k = r.tau_psi.indexOf(Math.max(...r.tau_psi)); return { L: r.L, f: r.f[k], t: r.tau_psi[k], far: r.tau_psi[r.f.length - 1] }; });
+  const a = pk[0], b = pk[pk.length - 1];
+  const z = pk.length > 1 ? Math.log(b.t / a.t) / Math.log(b.L / a.L) : NaN;
+  root.querySelector('.actext').innerHTML = pk.map(p => `ב-L=${p.L} השיא הוא <span class="ltr">τ ≈ ${Math.round(p.t)} MCS</span> ליד <span class="ltr">T/T<sub>c</sub> = ${p.f}</span>, לעומת <span class="ltr">τ ≈ ${p.far.toFixed(0)}</span> הרחק מעליו.`).join(' ') +
+    (isFinite(z) ? ` הגדלת הסריג פי ${b.L / a.L} הגדילה את השיא פי ${(b.t / a.t).toFixed(1)}, כלומר <span class="ltr">τ ∝ L<sup>z</sup></span> עם <span class="ltr">z ≈ ${z.toFixed(1)}</span>. זו הערכה גסה משני גדלים בלבד, ונמוכה מ-z ≈ 2.2 המוכר לדינמיקה מקומית של פרמטר סדר לא-שמור. סביר שבסריגים קטנים כאלה עוד לא רואים את הסקיילינג המלא, ולכן לא כדאי לייחס למספר הזה משקל רב.` : '') +
+    ' מתחת למעבר τ עולה שוב (בקור החלפות מתקבלות לעיתים רחוקות, והדינמיקה איטית מסיבה אחרת).' +
+    ' <b>המשמעות:</b> ליד T<sub>c</sub> אותה ריצה נותנת הרבה פחות דגימות בלתי-תלויות, ולכן פסי השגיאה רחבים יותר דווקא שם.';
+}
+
 // ---------------------------------------------------------------- zoom into the transition region
 function zoomHTML() {
   return `<div class="zoom card">
@@ -826,12 +843,19 @@ const CHAPTERS = [
   <div class="callout good"><b>התוצאה:</b> שני המעריכים מתאימים לאיזינג התלת-ממדי בתוך פס השגיאה. השדה הממוצע נפסל דרך β/ν: הוא מנבא 1, כמעט כפול.
     <br><b>חשיבה ביקורתית:</b> ב-γ/ν שתי התאוריות קרובות (1.964 מול 2), וההבדל קטן מפס השגיאה שלנו – כלומר γ/ν לבדו <b>לא מכריע</b>, ו-β/ν כן. שגיאה: jackknife על הגדלים; תיקונים של סריג קטן יכולים להזיז את התוצאה מעט.</div>
   <div class="callout good"><b>אוניברסליות:</b> המעריכים תלויים רק בממד ובסימטריה. לכן פליז β ונקודה קריטית של נוזל–גז (CO₂, Xe) חולקים את אותו β ≈ 0.33 – ניבוי של מודל צעצוע שמתאים לניסוי.</div>
-  <details class="deep"><summary>להעמקה: האטה קריטית</summary><div><p>ככל שאורך הקורלציה ξ גדל, נדרש יותר זמן כדי "לסדר מחדש" אזורים גדולים: זמן הרלקסציה גדל כמו ξ<sup>z</sup>. זו הסיבה שבסריג 96 ליד T<sub>c</sub> הריצה הראשונה שלנו לא הגיעה לשיווי משקל (פרק 10).</p></div></details>
+  <h2>האטה קריטית: למה צריך יותר דגימות ממש ליד המעבר <span class="pill data">GPU</span></h2>
+  <p>ליד T<sub>c</sub> האיים המסודרים גדולים, וכדי "לסדר מחדש" אי גדול צריך הרבה צעדים. לכן מדידות עוקבות דומות זו לזו, ומספר הדגימות <b>הבלתי-תלויות</b> קטן.
+  מודדים את זה בזמן האוטוקורלציה τ: כמה צעדי מונטה קרלו (MCS) עוברים עד שהמערכת "שוכחת" את מצבה. מספר הדגימות הבלתי-תלויות הוא בערך <span class="ltr">N / 2τ</span>.</p>
+  <div class="charts"><div class="chartbox tall"><canvas class="ac1"></canvas></div></div>
+  <p class="cap actext"></p>
+  <details class="deep"><summary>להעמקה: איך מחשבים τ</summary><div><p>מהסדרה ψ(t) בשיווי משקל מחשבים את פונקציית האוטוקורלציה ρ(t), וסוכמים τ<sub>int</sub> = ½ + Σ ρ(t) עד חלון שבו t ≥ 6τ (שיטת החלון של Sokal), כי ההמשך הוא רק רעש.
+  זמן הרלקסציה גדל כמו ξ<sup>z</sup>, וב-T<sub>c</sub> הוא מוגבל בגודל הסריג: <span class="ltr">τ ∝ L<sup>z</sup></span>. זו גם הסיבה שבסריג 96 ליד T<sub>c</sub> הריצה הראשונה שלנו לא הגיעה לשיווי משקל (פרק 10).</p></div></details>
   ${modelBox(['התבדרות C ו-χ, מעריכים קריטיים, אוניברסליות', 'פרקטליות של איים ליד T<sub>c</sub>'],
      ['בניסוי ההתבדרות "מעוגלת" על ידי אי-הומוגניות ואי-סדר', 'מעריכים מדויקים דורשים סריגים גדולים מאוד וניתוח סקיילינג'])}`,
   setup(root) {
     zoomSetup(root);
     expSetup(root);
+    acSetup(root);
     const D = R(), [c0, c1, c2, c3, cm] = PAL(), cols = [cm, c1, c0];
     if (!D.bcc) { ['.f1', '.f2', '.f3'].forEach(s => noData(root, s)); return; }
     const runs = Object.values(D.bcc), vl = { vlines: [{ x: 6.3544, label: 'Tc' }] };
@@ -982,7 +1006,7 @@ const CHAPTERS = [
       <p class="cap">ככל שהממד נמוך יותר, תאוריות "ממוצע" מאבדות תוקף. זה המניע להשתמש בסימולציה ולא רק בתאוריה.</p></div>
   </div>
   <div class="charts"><div class="chartbox tall"><canvas class="d1"></canvas></div><div class="chartbox tall"><canvas class="d2"></canvas></div></div>
-  <p class="cap">נתוני GPU לסריג המשולשי בשלושה גדלים: הסדר נעלם סביב T ≈ 1.36 – הרבה מתחת למה שהשדה הממוצע (מקווקו) מנבא.</p>
+  <p class="cap">נתוני GPU לסריג המשולשי בשלושה גדלים: הסדר נעלם סביב T ≈ 1.33–1.36 – הרבה מתחת למה שהשדה הממוצע (מקווקו) מנבא.</p>
   <h2>ההכרעה: חד או רציף? שלושה גדלי סריג <span class="pill data">GPU</span></h2>
   <p>בסריג יחיד הירידה של ψ נראית תלולה, ומעבר רציף ומעבר חד חלש נראים דומים. לכן הרצנו L = 24, 48, 72 (עד 5,184 אטומים), בחימום ובקירור.</p>
   <div class="charts"><div class="chartbox tall"><canvas class="d3"></canvas></div>
@@ -1011,9 +1035,13 @@ const CHAPTERS = [
       `<tr><td>L=${o.L}</td><td class="num">${cm_[i].toFixed(2)}</td><td class="num">×${(cm_[i] / cm_[i - 1]).toFixed(2)}</td><td class="num">×${((o.L / szs[i - 1].L) ** 2).toFixed(2)}</td><td class="num">×${((o.L / szs[i - 1].L) ** 0.4).toFixed(2)}</td></tr>`).join('');
     const cr = (Z.crossings || []).map(c => `${c[2].toFixed(3)} (L=${c[0]}×${c[1]})`).join(', ');
     const gaps = szs.map(o => o.d.max_heat_cool_gap).filter(g => g !== undefined);
-    root.querySelector('.tritext').innerHTML = `<b>החום הסגולי גדל לאט</b> – הרבה מתחת לקצב L² של מעבר חד, וקרוב לקצב של Potts-3 (ב-L=72 מעט פחות; ייתכן שהסריג הגדול לא הגיע לשיווי משקל מלא ליד T<sub>c</sub>, בגלל האטה קריטית).
-      <br><b>חיתוכי בינדר:</b> ${cr} ⇒ <span class="ltr">T<sub>c</sub> ≈ 1.36</span>.
-      <br><b>היסטרזיס:</b> פער האנרגיה בין חימום לקירור ${gaps.map(g => g.toFixed(3)).join(', ')} J – פי 10 ויותר קטן מהחום הכמוס של Cu₃Au (‏~0.33), ומגיע יחד עם ψ נמוך בקירור: תחומים של שלושת הווריאנטים שלא הספיקו להתאחד, ולא שתי פאזות שחיות יחד.`;
+    const big = szs[szs.length - 1], longRun = big && big.d.long;
+    const r72 = szs.length > 1 ? cm_[cm_.length - 1] / cm_[cm_.length - 2] : NaN, potts = szs.length > 1 ? (big.L / szs[szs.length - 2].L) ** 0.4 : NaN;
+    root.querySelector('.tritext').innerHTML = `<b>החום הסגולי גדל לאט</b> – הרבה מתחת לקצב L² של מעבר חד, וקרוב לקצב של Potts-3. ` +
+      (longRun ? `<br><b>בדיקת שיווי משקל ב-L=${big.L}:</b> בריצה הראשונה (${(big.d.short_n_eq || 4000).toLocaleString('en')} MCS לשיווי משקל) השיא היה ${big.d.short_Cmax ? big.d.short_Cmax.toFixed(2) : '–'} ופער חימום–קירור ${big.d.short_gap ? big.d.short_gap.toFixed(3) : '–'} J – חשוד. הרצנו שוב פי 10 יותר זמן (${big.d.n_eq.toLocaleString('en')} MCS): השיא עלה ל-${cm_[cm_.length - 1].toFixed(2)}, הפער ירד ל-${big.d.max_heat_cool_gap.toFixed(3)} J, וחימום וקירור נותנים כעת אותו ψ. כלומר הריצה הקצרה <b>לא</b> הגיעה לשיווי משקל, בגלל האטה קריטית (פרק 5). אחרי התיקון היחס בין L=${szs[szs.length - 2].L} ל-L=${big.L} הוא ×${r72.toFixed(2)}, קרוב ל-×${potts.toFixed(2)} של Potts-3.`
+               : `(ב-L=72 מעט פחות; ייתכן שהסריג הגדול לא הגיע לשיווי משקל מלא ליד T<sub>c</sub>, בגלל האטה קריטית.)`) + `
+      <br><b>חיתוכי בינדר:</b> ${cr} ⇒ <span class="ltr">T<sub>c</sub> ≈ ${(Z.crossings || []).length ? (Z.crossings.reduce((a, c) => a + c[2], 0) / Z.crossings.length).toFixed(2) : '–'}</span> (מרווח הטמפרטורות 0.025, ולכן הדיוק בערך ±0.02).
+      <br><b>היסטרזיס:</b> פער האנרגיה בין חימום לקירור ${gaps.map(g => g.toFixed(3)).join(', ')} J – פי 30 ויותר קטן מהחום הכמוס של Cu₃Au (‏~0.33). במעבר חד הפער היה נשאר; כאן הוא קטן, ובסריג הגדול הוא עוד קטֵן כשהריצה ארוכה יותר. לכן אין סימן למעבר מסדר ראשון: מה שנראה בריצה קצרה כהיסטרזיס היה תחומים של שלושת הווריאנטים שלא הספיקו להתאחד.`;
   } },
 
 // ============================================================================ 9

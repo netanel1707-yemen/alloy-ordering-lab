@@ -14,7 +14,7 @@ import json, math, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 REQUIRED = ["square", "square_long", "bcc", "fcc_heat", "fcc_cool", "tri", "wide",
-            "hi", "entropy", "landscape", "snapshots", "cuau", "fss_bcc", "first_fcc", "phase_diagram", "tri_sizes"]
+            "hi", "entropy", "landscape", "snapshots", "cuau", "fss_bcc", "first_fcc", "phase_diagram", "tri_sizes", "snapshots_dense", "autocorr"]
 fails, notes = [], []
 
 # 1. referenced files

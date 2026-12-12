@@ -126,6 +126,9 @@ def tri():
     for L in (24, 48, 72):
         if have(f"tri_L{L}_heat"):
             runs[L] = {m: load(f"tri_L{L}_{m}") for m in ("heat", "cool") if have(f"tri_L{L}_{m}")}
+    long_eq = None
+    if have("tri_L72_long_pheat") and have("tri_L72_long_pcool"):      # 10x longer equilibration at L=72 replaces the short run
+        runs[72] = {"heat": load("tri_L72_long_pheat"), "cool": load("tri_L72_long_pcool")}; long_eq = 40000
     if not runs:
         return None
     out = dict(sizes={})
@@ -137,6 +140,11 @@ def tri():
             entry.update(psi_cool=d["cool"]["psi"].tolist(), e_cool=d["cool"]["e"].tolist())
             gap = np.max(np.abs(d["cool"]["e"] - h["e"]))
             entry["max_heat_cool_gap"] = float(gap)
+        if L == 72 and long_eq:
+            entry.update(long=True, n_eq=long_eq)
+            if have("tri_L72_heat") and have("tri_L72_cool"):          # keep the short run's numbers for the comparison
+                sh, sc = load("tri_L72_heat"), load("tri_L72_cool")
+                entry.update(short_Cmax=float(sh["C"].max()), short_gap=float(np.max(np.abs(sc["e"] - sh["e"]))), short_n_eq=4000)
         out["sizes"][L] = entry
         print(f"  L={L}: C_max={h['C'].max():.2f} at T={h['T'][np.argmax(h['C'])]:.3f}" +
               (f"   max|e_heat - e_cool| = {entry['max_heat_cool_gap']:.4f}" if "cool" in d else ""))
