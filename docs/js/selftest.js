@@ -57,7 +57,7 @@
 
       // press every button in the chapter (skip ones that leave the page)
       for (const b of [...main.querySelectorAll('button, summary')]) {
-        if (!b.isConnected || b.disabled || b.offsetParent === null) continue;
+        if (!b.isConnected || b.disabled || b.offsetParent === null || b.closest('.usemode')) continue;   // the usage chooser switches skin / lecture mode: checked separately
         try { b.click(); rec.buttons++; } catch (e) { log(ch.id, 'click ' + b.textContent.trim().slice(0, 30) + ': ' + e.message); }
         await wait(120);
       }

@@ -422,6 +422,12 @@ const CHAPTERS = [
   <p class="lead">כשמחממים פליז (נחושת+אבץ) מעל ‎~740 K האטומים מאבדים את הסדר שלהם – בלי להתיך, בלי לשנות צורה – <b>בהדרגה</b>.
   ב-Cu₃Au אותו דבר קורה ב-‎~663 K, אבל <b>בבת אחת</b>. זה הנושא של הכלי: <b>מעבר הפאזה</b> – איפה הוא קורה, האם הוא חד או חלק, מה קורה לתנודות לידו, ולמה.
   הכול יוצא ממודל אחד פשוט: <b>מודל איזינג</b> + <b>מונטה קרלו</b>.</p>
+  <div class="usemode" role="group" aria-label="איך להשתמש בכלי">
+    <span class="umlabel">איך להשתמש בכלי:</span>
+    <button class="btn small" data-use="forge">ללמוד לבד: עולם הנפחייה (סיפור והישגים)</button>
+    <button class="btn small" data-use="classic">ללמוד לבד: מצב קלאסי (מחברת מעבדה)</button>
+    <button class="btn small" data-use="lecture">ללמד בכיתה: מצב הרצאה (כתב גדול ותחנות)</button>
+  </div>
   <div class="labslot"></div>
   ${heroHTML('שני סוגי מעבר: רציף וחד')}
   ${stripHTML(true)}

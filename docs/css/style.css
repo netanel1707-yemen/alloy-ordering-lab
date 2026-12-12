@@ -522,3 +522,14 @@ main, .chapter { min-width: 0; }
 .grid2 > *, .grid3 > *, .charts > * { min-width: 0; }
 .callout, .card { overflow-wrap: anywhere; }
 @media (max-width: 640px) { .chapter table { display: block; max-width: 100%; overflow-x: auto; } }
+
+/* lecture mode: no story popups or letter in front of a class; prompt line under the station */
+body.present .toasts, body.present .letter { display: none; }
+.stations .stxtwrap { display: flex; flex-direction: column; gap: 2px; }
+.stations .sask { font-size: 14px; color: var(--ink2); }
+.stations .sask:empty { display: none; }
+/* usage chooser on the opening page */
+.usemode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.usemode .umlabel { font-weight: 600; color: var(--ink2); }
+.usemode .btn.on { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+[data-skin=forge] body.present .letter.forge-only, [data-skin=forge] body.present .toasts.forge-only { display: none !important; }

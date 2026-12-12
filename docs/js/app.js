@@ -42,6 +42,16 @@
       const ans = q.querySelector('.pans'); ans.hidden = false;
       ans.querySelector('.pverdict').textContent = o.dataset.ok ? 'נכון.' : 'לא בדיוק.';
     }));
+    // "how to use this tool": self-study (forge / classic) or teaching in class (lecture mode)
+    main.querySelectorAll('.usemode [data-use]').forEach(b => {
+      const u = b.dataset.use, lec = document.body.classList.contains('present');
+      b.classList.toggle('on', lec ? u === 'lecture' : u === document.documentElement.dataset.skin);
+      b.onclick = () => {
+        if (u === 'lecture') return setLecture(true);
+        setLecture(false);
+        if (document.documentElement.dataset.skin !== u) document.getElementById('skin').click();
+      };
+    });
     ch.setup && ch.setup(main, lab);
     window.dispatchEvent(new CustomEvent('chapter', { detail: { id: ch.id, index: i, root: main } }));   // skins (forge.js) decorate the chapter
     window.scrollTo({ top: 0 });
@@ -55,18 +65,18 @@
   };
   // ---- lecture mode: big type + "stations" that set up the simulation for each point of the story
   const STATIONS = [
-    { ch: 'intro', t: 'קר: סדר כמעט מושלם', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 0.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
-    { ch: 'intro', t: 'ממש ליד T<sub>c</sub>: איים מסודרים בכל הגדלים', p: { band: true, lattice: 'square', L: 96, xA: 0.5, Tr: 1.0, init: 'ordered', color: 'domain', tab: 'time', autorun: true } },
-    { ch: 'intro', t: 'מעל המעבר: אין סדר ארוך-טווח', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 1.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
-    { ch: 'order', t: 'Cu₃Au בחימום: הסדר קורס בבת אחת', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', tab: 'time', autorun: true, ramp: 1 } },
-    { ch: 'order', t: 'Cu₃Au בקירור: הסדר חוזר רק מתחת ל-T<sub>c</sub> (היסטרזיס)', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.12, init: 'random', tab: 'time', autorun: true, ramp: -1 } },
-    { ch: 'fluct', t: 'פליז β ב-T<sub>c</sub>: תנודות ענק, פסגה אחת', p: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', tab: 'hist', autorun: true } },
-    { ch: 'summary', t: 'סיכום: מה למדנו על המעבר' },
+    { ch: 'intro', t: 'קר: סדר כמעט מושלם', ask: 'מה מנצח בקור, אנרגיה או אנטרופיה? ומה יקרה אם נחמם מעט?', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 0.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
+    { ch: 'intro', t: 'ממש ליד T<sub>c</sub>: איים מסודרים בכל הגדלים', ask: 'למה האיים כאן בכל הגדלים, ולא בגודל אחד אופייני?', p: { band: true, lattice: 'square', L: 96, xA: 0.5, Tr: 1.0, init: 'ordered', color: 'domain', tab: 'time', autorun: true } },
+    { ch: 'intro', t: 'מעל המעבר: אין סדר ארוך-טווח', ask: 'ψ ≈ 0. האם נשאר סדר כלשהו בין שכנים? (רמז: α₁)', p: { band: true, lattice: 'square', L: 48, xA: 0.5, Tr: 1.5, init: 'ordered', color: 'species', tab: 'time', autorun: true } },
+    { ch: 'order', t: 'Cu₃Au בחימום: הסדר קורס בבת אחת', ask: 'איך זה שונה מהפליז? מה אומרת הקפיצה באנרגיה?', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', tab: 'time', autorun: true, ramp: 1 } },
+    { ch: 'order', t: 'Cu₃Au בקירור: הסדר חוזר רק מתחת ל-T<sub>c</sub> (היסטרזיס)', ask: 'למה הסדר לא חוזר באותה טמפרטורה שבה נעלם?', p: { lattice: 'fcc', L: 8, xA: 0.25, Tr: 1.12, init: 'random', tab: 'time', autorun: true, ramp: -1 } },
+    { ch: 'fluct', t: 'פליז β ב-T<sub>c</sub>: תנודות ענק, פסגה אחת', ask: 'פסגה אחת בהיסטוגרמת האנרגיה. מה היה רואים במעבר חד?', p: { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', tab: 'hist', autorun: true } },
+    { ch: 'summary', t: 'סיכום: מה למדנו על המעבר', ask: 'מה קובע אם מעבר יהיה רציף או חד?' },
   ];
   let station = -1;
   const bar = document.createElement('div');
   bar.className = 'stations'; bar.hidden = true; bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', 'תחנות ההרצאה');
-  bar.innerHTML = '<button class="btn small sprev" aria-label="התחנה הקודמת">הקודמת</button><span class="stxt" aria-live="polite"></span><button class="btn small primary snext" aria-label="התחנה הבאה">הבאה</button>';
+  bar.innerHTML = '<button class="btn small sprev" aria-label="התחנה הקודמת">הקודמת</button><span class="stxtwrap"><span class="stxt" aria-live="polite"></span><span class="sask"></span></span><button class="btn small primary snext" aria-label="התחנה הבאה">הבאה</button><button class="btn small sexit" aria-label="יציאה ממצב הרצאה">יציאה</button>';
   document.body.appendChild(bar);
   const go = k => {
     station = Math.max(0, Math.min(STATIONS.length - 1, k)); const S = STATIONS[station];
@@ -78,20 +88,26 @@
       else window.scrollTo({ top: 0 });
     }, 60);
     bar.querySelector('.stxt').innerHTML = `תחנה ${station + 1} מתוך ${STATIONS.length}: ${S.t}`;
+    bar.querySelector('.sask').innerHTML = S.ask ? `שאלה לכיתה: ${S.ask}` : '';
   };
   bar.querySelector('.snext').onclick = () => go(station + 1);
   bar.querySelector('.sprev').onclick = () => go(station - 1);
-  document.getElementById('present').onclick = () => {
-    const on = document.body.classList.toggle('present');
-    bar.hidden = !on;
-    if (on && station < 0) bar.querySelector('.stxt').innerHTML = 'מצב הרצאה: "הבאה" (או חץ שמאלה) עובר לתחנה הראשונה';
+  const setLecture = on => {
+    document.body.classList.toggle('present', on); bar.hidden = !on;
+    document.getElementById('present').setAttribute('aria-pressed', on);
+    if (on && station < 0) { bar.querySelector('.stxt').innerHTML = 'מצב הרצאה: "הבאה" (או חץ שמאלה) עובר לתחנה הראשונה. Esc ליציאה.'; bar.querySelector('.sask').innerHTML = ''; }
+    document.querySelectorAll('.usemode [data-use]').forEach(b => b.classList.toggle('on', b.dataset.use === (on ? 'lecture' : document.documentElement.dataset.skin)));
   };
+  document.getElementById('present').onclick = () => setLecture(!document.body.classList.contains('present'));
+  bar.querySelector('.sexit').onclick = () => setLecture(false);
+  if (/[?&]mode=lecture/.test(location.search)) setLecture(true);      // a link the lecturer can bookmark
   document.addEventListener('keydown', e => {
     // keys typed into a control (or Space on a focused button) belong to that control
     const t = e.target.closest ? e.target : document.body;
     if (t.closest('select,textarea,[contenteditable]') || (t.closest('input') && t.type !== 'range')) return;
     if (t.closest('input[type=range]')) return;                                                  // arrows / PageUp / PageDown move the slider
     if ((e.key === ' ' || e.key === 'Enter') && t.closest('button,summary,a,[role=button]')) return;                                     // Space clicks the focused button
+    if (e.key === 'Escape' && document.body.classList.contains('present')) { setLecture(false); return; }
     if (document.body.classList.contains('present') && !e.defaultPrevented && !e.altKey) {   // lecture mode: arrows walk the stations (RTL: left = next)
       if (e.key === 'ArrowLeft' || e.key === 'n') { go(station + 1); e.preventDefault(); return; }
       if (e.key === 'ArrowRight' || e.key === 'p') { go(station - 1); e.preventDefault(); return; }

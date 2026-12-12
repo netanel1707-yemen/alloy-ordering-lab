@@ -66,3 +66,12 @@ the live site is still serving the cached version – wait and reload.
 
 Look at the changed chapter in light and dark theme and on a narrow window. Check that the text
 explaining a graph matches what the graph shows.
+
+## 5. The three ways to use the tool (when the opening page, header or lecture mode changed)
+
+The selftest skips the "how to use" chooser, because it switches skin or lecture mode. Check it by hand:
+
+- Open `?skin=forge&mode=lecture`: big type, station bar at the bottom, no master's letter or achievement pop-ups.
+  "הבאה" / left arrow walks the stations (each shows a question for the class); Esc or "יציאה" leaves.
+- On the opening page, the three chooser buttons switch to forge, classic and lecture mode, and the active one is marked.
+- Phone width (375 px): no chapter is wider than the screen in either skin.
