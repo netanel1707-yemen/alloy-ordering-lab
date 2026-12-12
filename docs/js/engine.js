@@ -96,7 +96,7 @@ function ENGINE_WORKER() {
   let J1 = 1, J2 = 0, T = 2, local = false;
   let S1 = 0, S2 = 0;                 // sum of s_i s_j over shell-1 / shell-2 bonds
   let countA = null, orderNorm = 1;
-  let t = 0, running = false, ramp = 0, Tmin = 0.05, Tmax = 20;
+  let t = 0, running = false, ramp = 0, Tmin = 0.05, Tmax = 20, cmdId = 0;   // cmdId: last 'set' the page sent, echoed back
   let speed = 1;                      // MCS per frame target multiplier
   let history = [], histE = [];
   const HIST_MAX = 4000, HISTE_MAX = 3000;
@@ -199,7 +199,7 @@ function ENGINE_WORKER() {
   function send(withSpins) {
     if (!lat) return;
     const o = observables();
-    const msg = { type: 'state', t, T, ...o, running };
+    const msg = { type: 'state', t, T, ...o, running, ramp, id: cmdId };
     if (withSpins) msg.spins = s.slice();
     postMessage(msg);
   }
@@ -232,7 +232,7 @@ function ENGINE_WORKER() {
       case 'set':
         if ('T' in m) T = m.T; if ('J1' in m) { J1 = m.J1; } if ('J2' in m) J2 = m.J2;
         if ('local' in m) local = m.local; if ('speed' in m) speed = m.speed;
-        if ('ramp' in m) ramp = m.ramp;
+        if ('ramp' in m) ramp = m.ramp; if ('id' in m) cmdId = m.id;
         if ('Tlo' in m) Tmin = m.Tlo; if ('Thi' in m) Tmax = m.Thi;
         if ('T' in m && scan) { scan = null; postMessage({ type: 'scanCancelled' }); }
         send(false); break;

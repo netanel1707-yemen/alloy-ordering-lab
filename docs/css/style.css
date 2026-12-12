@@ -533,3 +533,7 @@ body.present .toasts, body.present .letter { display: none; }
 .usemode .umlabel { font-weight: 600; color: var(--ink2); }
 .usemode .btn.on { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
 [data-skin=forge] body.present .letter.forge-only, [data-skin=forge] body.present .toasts.forge-only { display: none !important; }
+
+/* feedback under the slow heat / cool buttons (end of the temperature scale) */
+.rampnote { margin: 6px 2px 0; font-size: 13.5px; color: var(--ink2); }
+.rampnote[hidden] { display: none; }

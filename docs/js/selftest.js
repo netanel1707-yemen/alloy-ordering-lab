@@ -96,6 +96,54 @@
       rec.errors = errors.length - e0;
       res.chapters.push(rec);
     }
+    // ---- interaction sequences: buttons pressed again after other changes (freeze → slow heat, pause → play, …)
+    // after every action: the pressed state of the slow heat / cool buttons must match what the simulation really does
+    async function sequences(chId, steps) {
+      where = 'seq:' + chId;
+      location.hash = chId; await wait(1500);
+      const lab = window.__lab; if (!lab || !lab.el || !lab.el.isConnected) { log(where, 'no live lab'); return 0; }
+      const q = s => lab.el.querySelector(s);
+      let n = 0;
+      for (const a of steps) {
+        const before = lab.p.T;
+        if (a === 'play') q('.bplay').click();
+        else if (a.startsWith('T=')) { const s = q('.sT'); s.value = String(+a.slice(2) * 1000); s.dispatchEvent(new Event('input')); }
+        else if (a.startsWith('L')) { const s = q('.selL'); s.selectedIndex = a === 'L-' ? 0 : s.options.length - 1; s.dispatchEvent(new Event('change')); }
+        else if (a === 'lat') { const s = q('.selLat'); s.value = s.value === 'square' ? 'triangular' : 'square'; s.dispatchEvent(new Event('change')); }
+        else if (a === 'scan') { lab.setTab('scan'); q('.bscanH').click(); }
+        else { const b = q('.' + a); if (!b) { log(where, 'missing button ' + a); continue; } b.click(); }
+        await wait(700);
+        const T1 = lab.p.T; await wait(700); const T2 = lab.p.T, dir = lab.rampDir;
+        const lo = 0.02 * lab.tc(), hi = lab.tMax(), tag = `${a} (T ${before.toFixed(2)}→${T2.toFixed(2)})`;
+        const heatOn = q('.bheat').classList.contains('on'), coolOn = q('.bcool').classList.contains('on');
+        if (heatOn !== (dir > 0) || coolOn !== (dir < 0)) log(where, `${tag}: button state does not match the ramp`);
+        if (!lab.scanning && lab.running) {
+          if (dir > 0 && !(T2 > T1) && T2 < hi - 1e-3) log(where, `${tag}: slow heat is pressed but T does not rise`);
+          if (dir < 0 && !(T2 < T1) && T2 > lo + 1e-3) log(where, `${tag}: slow cool is pressed but T does not fall`);
+          if (dir === 0 && Math.abs(T2 - T1) > 1e-9 && T2 > lo + 1e-3 && T2 < hi - 1e-3) log(where, `${tag}: T changes while no ramp is pressed`);
+        }
+        if (a === 'bquench' && Math.abs(T2 - 0.4 * lab.tc()) > 1e-6) log(where, `${tag}: freeze did not set 0.4·Tc`);
+        if ((a === 'bheat' || a === 'bcool') && dir === 0 && q('.rampnote').hidden && !lab.scanning)
+          log(where, `${tag}: slow ramp did nothing and said nothing`);
+        n++;
+      }
+      lab.pause();
+      return n;
+    }
+    // fixed orders (the reported case first), then a seeded random walk over the controls
+    const fixed = [
+      'bquench', 'bheat', 'bquench', 'bcool', 'bheat',                   // freeze, then slow heat / cool
+      'bcool', 'bcool', 'bcool', 'bcool', 'bheat',                       // cool to the bottom, cool again, heat
+      'bheat', 'play', 'play', 'bcool', 'play', 'play',                  // pause during a ramp, play again
+      'T=0.5', 'bheat', 'T=0.9', 'bcool', 'brand', 'bord',               // slider and new start during a ramp
+      'bheat', 'L-', 'bcool', 'L+', 'bheat', 'lat', 'bcool', 'lat',      // size / lattice change during a ramp
+      'bheat', 'scan', 'bheat', 'bquench', 'play', 'bheat'];             // scan during a ramp, ramp after a scan
+    let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const pool = ['bheat', 'bcool', 'bquench', 'play', 'brand', 'bord', 'T=0.3', 'T=0.8', 'bstep'];
+    const walk = [...Array(30)].map(() => pool[(rnd() * pool.length) | 0]);
+    const seqN = (await sequences('transition2d', fixed)) + (await sequences('transition2d', walk))
+      + (await sequences('order', ['bquench', 'bheat', 'bcool', 'play', 'bheat', 'bquench', 'bcool', 'bcool', 'bheat']));
+    res.sequences = seqN;
     where = 'end';
     if (window.__lab) window.__lab.pause();
     location.hash = CHAPTERS[0].id;
@@ -103,7 +151,7 @@
     res.build = (document.querySelector('meta[name=build]') || {}).content || '?';
     res.summary = `${res.pass ? 'PASS' : 'FAIL'} · build ${res.build} · ${res.chapters.length} chapters · ` +
       `${res.chapters.reduce((a, c) => a + c.buttons, 0)} buttons · ${res.chapters.reduce((a, c) => a + c.sliders, 0)} sliders · ` +
-      `${res.chapters.reduce((a, c) => a + c.canvases, 0)} canvases · ${errors.length} errors`;
+      `${res.chapters.reduce((a, c) => a + c.canvases, 0)} canvases · ${res.sequences || 0} sequence steps · ${errors.length} errors`;
     res.done = true;
     const bar = document.createElement('div');
     bar.style.cssText = `position:fixed;bottom:0;left:0;right:0;z-index:9999;padding:8px 14px;font:14px monospace;direction:ltr;color:#fff;background:${res.pass ? '#2e7d32' : '#c62828'}`;

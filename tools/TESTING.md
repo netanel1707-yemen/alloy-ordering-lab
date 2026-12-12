@@ -41,8 +41,15 @@ and the middle, tries every option of every list, and checks:
 - canvases (graphs, lattice images) are not blank
 - the page never shows `undefined`, `NaN` or `[object Object]` to the reader
 - every research dataset is present
+- **click sequences** (the "sequence steps" count in the summary): about 75 actions in fixed and random
+  orders, such as freeze then slow heat, cool to the bottom then cool again, pause and play during a ramp,
+  moving the slider, a new start, a size or lattice change and a scan during a ramp. After each action it
+  checks that the slow heat / cool buttons look pressed exactly when the temperature really rises or falls,
+  that T stays put when no ramp is pressed, that freeze sets 0.4·Tc, and that a slow ramp at the end of
+  the scale shows a note instead of doing nothing silently.
+  When a control is added or changed, add it to the action list in `docs/js/selftest.js`.
 
-After about 1.5 minutes a bar appears at the bottom: green `PASS` or red `FAIL` with the first error.
+After about 3.5 minutes a bar appears at the bottom: green `PASS` or red `FAIL` with the first error.
 The full result is in `window.__selftest` in the browser console.
 
 Normal visitors never run this: it loads only when the address has `?selftest`.

@@ -85,6 +85,7 @@ class Lab {
             <button class="bheat" title="העלאה הדרגתית של הטמפרטורה">🔥 חימום איטי</button>
             <button class="bquench" title="ערבוב ואז קירור פתאומי ל-0.4·Tc">⚡ הקפאה</button>
           </div>
+          <p class="rampnote cap" role="status" hidden></p>
           <details class="adv"><summary>⚙ הגדרות מתקדמות</summary>
             <div class="sl"><span>מהירות</span><input type="range" class="sSpeed" min="0.1" max="3" step="0.1" value="1"><output class="oS">×1</output></div>
             <div class="row">
@@ -195,7 +196,7 @@ class Lab {
 
   load(preset) {
     const { autorun, color, tab, reload, Tr, task, ...rest } = preset;
-    this._ema = null; this._nf = 0; this.rampDir = 0; if (this.el) this.rampUI();
+    this._ema = null; this._nf = 0; this.rampDir = 0; if (this.el) { this.rampUI(); this.note(''); }
     Object.assign(this.p, rest);
     const tc = this.tc();
     if (Tr !== undefined) this.p.T = Tr * tc;
@@ -220,26 +221,36 @@ class Lab {
     m.style.display = tcRefFor(this.p) ? '' : 'none';
   }
   setT(T, moveSlider) {
-    if (this.rampDir) { this.rampDir = 0; this.rampUI(); this.engine.send('set', { ramp: 0 }); }
+    this.rampDir = 0; this.rampUI(); this.note('');
     if (this.scanning) this.scanEnd('הסריקה בוטלה (שיניתם טמפרטורה)');
-    this.p.T = T; this.engine.send('set', { T, ramp: 0 }); this.ehist = [];
+    this.p.T = T; this.engine.send('set', { T, ramp: 0, id: this.nextId() }); this.ehist = [];
     if (moveSlider) this.updateTSlider(); else this.q('.oT').textContent = T.toFixed(3);
   }
   ramp(dir) {
     // full sweep of the range in ~ 1500 MCS
     // the ramp stops at the ends of the temperature slider
     if (this.scanning) this.scanEnd('הסריקה בוטלה');
+    const lo = 0.02 * this.tc(), hi = this.tMax(), eps = 1e-3 * (hi - lo);
+    // already at the end of the scale in this direction: say so instead of silently doing nothing
+    if ((dir < 0 && this.p.T <= lo + eps) || (dir > 0 && this.p.T >= hi - eps)) {
+      this.rampDir = 0; this.rampUI();
+      this.note(dir < 0 ? 'כבר בטמפרטורה הנמוכה ביותר בסקאלה (0.02·Tc). לחצו "חימום איטי" כדי לעלות.'
+                        : 'כבר בטמפרטורה הגבוהה ביותר בסקאלה (2.2·Tc). לחצו "קירור איטי" כדי לרדת.');
+      return;
+    }
     // a full sweep of the slider takes ~25 s on screen, and never fewer than 4000 MCS (quasi-static)
     const mcs = Math.max(4000, 25 * (this.mps || 1000));
-    const rate = dir * (this.tMax() - 0.02 * this.tc()) / mcs;
-    this.engine.send('set', { ramp: rate, Tlo: 0.02 * this.tc(), Thi: this.tMax() }); this.run();
-    this.rampDir = dir; this.rampUI();
+    const rate = dir * (hi - lo) / mcs;
+    this.rampDir = dir; this.rampUI(); this.note('');
+    this.engine.send('set', { ramp: rate, Tlo: lo, Thi: hi, id: this.nextId() }); this.run();
   }
+  nextId() { return (this.cmdId = (this.cmdId || 0) + 1); }
+  note(t) { const n = this.q('.rampnote'); if (!n) return; n.textContent = t; n.hidden = !t; }
   // the slow heat / cool button stays pressed while the ramp runs
   rampUI() { this.q('.bheat').classList.toggle('on', this.rampDir > 0); this.q('.bcool').classList.toggle('on', this.rampDir < 0);
     this.q('.bheat').setAttribute('aria-pressed', this.rampDir > 0); this.q('.bcool').setAttribute('aria-pressed', this.rampDir < 0); }
   run() { this.running = true; this.engine.send('run'); this.ui(); }
-  pause() { this.rampDir = 0; this.rampUI(); this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
+  pause() { if (this.rampDir) this.engine.send('set', { ramp: 0, id: this.nextId() }); this.rampDir = 0; this.rampUI(); this.running = false; this.engine.send('pause'); if (this.scanning) this.scanEnd('הסריקה הופסקה'); this.ui(); }
   scanEnd(msg) { this.scanning = false; this.q('.scanstat').textContent = msg; }
   ui() {
     const b = this.q('.bplay'); b.textContent = this.running ? '⏸ השהה' : '▶ הפעל';
@@ -261,7 +272,7 @@ class Lab {
     const Ts = [...Array(n).keys()].map(k => lo + (hi - lo) * k / (n - 1));
     if (dir === 'cool') Ts.reverse();
     const N = this.info ? this.info.N : 2000, neq = N > 3000 ? 250 : 400, nmeas = N > 3000 ? 300 : 500;
-    this.scanPts = []; this.scanDir = dir;
+    this.scanPts = []; this.scanDir = dir; this.rampDir = 0; this.rampUI(); this.note('');
     if (dir === 'cool') this.engine.send('randomize');
     this.engine.send('scan', { Ts, neq, nmeas, start: dir === 'heat' ? 'ordered' : 'random' });
     this.running = true; this.scanning = true; this.ui();
@@ -292,7 +303,10 @@ class Lab {
       this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
       this.q('.kel').innerHTML = k ? ` · <span class="ltr">${k.name} ≈ ${Math.round(m.T * k.K)} K</span>` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
-      if (this.rampDir && (m.T >= this.tMax() - 1e-6 || m.T <= 0.02 * tc + 1e-6)) { this.rampDir = 0; this.rampUI(); }   // ramp reached the end
+      // the ramp reached the end of the scale (the engine stopped it); replies to older commands are ignored
+      if (this.rampDir && m.id === this.cmdId && m.ramp === 0) {
+        this.note(this.rampDir > 0 ? 'החימום האיטי הגיע לסוף הסקאלה (2.2·Tc).' : 'הקירור האיטי הגיע לתחתית הסקאלה (0.02·Tc).');
+        this.rampDir = 0; this.rampUI(); }
       if (m.spins) { this.spins = m.spins; this.draw(); }
       (this.listeners || []).forEach(f => f(m, this));
       window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
@@ -328,8 +342,8 @@ class Lab {
     const Ls = [...this.q('.selL').options].map(o => +o.value), i = Ls.indexOf(this.p.L);
     if (i <= 0) return;
     const L = Ls[i - 1], old = this.p.L; this._ema = null; this._nf = 0;
-    const T = this.p.T, run = this.running;
-    this.load({ L, T }); if (run) this.run();
+    const T = this.p.T, run = this.running, dir = this.rampDir;
+    this.load({ L, T }); if (run) this.run(); if (dir) this.ramp(dir);
     const n = this.q('.perfnote'); n.hidden = false;
     n.textContent = `הסריג הוקטן מ-L=${old} ל-L=${L}, כי התצוגה התלת-ממדית איטית במחשב הזה. אפשר להחזיר ב"הגדרות מתקדמות".`;
   }
