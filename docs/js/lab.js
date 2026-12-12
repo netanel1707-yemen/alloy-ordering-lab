@@ -21,6 +21,7 @@ function tcRefFor(p) { return (p.J2 === 0 && p.J1 > 0) ? tcRef(p.lattice, p.xA) 
 function kelvin(lattice, x) {
   if (lattice === 'bcc' && Math.abs(x - 0.5) < 0.02) return { K: 741 / 6.3544, name: 'CuZn' };
   if (lattice === 'fcc' && Math.abs(x - 0.25) < 0.02) return { K: 663 / 1.81, name: 'Cu₃Au' };
+  if (lattice === 'fcc' && Math.abs(x - 0.5) < 0.02) return { K: 683 / 1.735, name: 'CuAu' };
   return null;
 }
 
