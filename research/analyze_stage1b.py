@@ -68,28 +68,30 @@ def fss():
 
 # ---------------------------------------------------------------------------- fcc first order
 def first():
+    """Each replica is classified by its own time-averaged psi (ordered > 0.4, disordered < 0.25).
+    Where both phases are populated, dE = e_dis - e_ord is the latent heat per site at that T.
+    A first-order transition keeps dE finite as L grows; a continuous one sends it to zero."""
     Ls = [L for L in (8, 12, 16, 20) if have(f"first_fcc_L{L}")]
     if not Ls:
         return None
     res = []
     for L in Ls:
-        s = load(f"first_fcc_L{L}")
-        E = s["E"]                      # (nT, R, n_meas): first half ordered start, second half random start
-        R = E.shape[1]; h = R // 2
-        eo = E[:, :h].mean((1, 2)); ed = E[:, h:].mean((1, 2))
-        # classify every replica by its time-averaged energy relative to the gap midpoint
-        mid = 0.5 * (eo + ed)
-        er = E.mean(2)
-        f_ord = (er < mid[:, None]).mean(1)             # fraction of replicas in the ordered phase
-        res.append(dict(L=L, N=s["N"], T=s["T"].tolist(), e_ord=eo.tolist(), e_dis=ed.tolist(),
-                        gap=(ed - eo).tolist(), f_ord=f_ord.tolist(),
-                        psi_ord=s["PSI"][:, :h].mean((1, 2)).tolist(), psi_dis=s["PSI"][:, h:].mean((1, 2)).tolist()))
-    print("\nfcc A3B: energy gap between ordered-start and random-start replicas (latent heat per site)")
+        d = np.load(f"data/first_fcc_L{L}.npz")
+        T, er, pr = d["T"], d["E"].mean(2), d["PSI"].mean(2)
+        rows = []
+        for k, t in enumerate(T):
+            o, q = pr[k] > 0.4, pr[k] < 0.25
+            row = dict(T=float(t), f_ord=float(o.mean()))
+            if o.sum() >= 10 and q.sum() >= 10:
+                row.update(e_ord=float(er[k][o].mean()), e_dis=float(er[k][q].mean()),
+                           dE=float(er[k][q].mean() - er[k][o].mean()),
+                           dE_err=float(np.hypot(er[k][o].std() / np.sqrt(o.sum()), er[k][q].std() / np.sqrt(q.sum()))))
+            rows.append(row)
+        res.append(dict(L=L, N=int(d["N"]), rows=rows))
+    print("\nfcc A3B latent heat per site (replicas classified by their own psi)")
     for r in res:
-        T = np.array(r["T"]); g = np.array(r["gap"])
-        k = int(np.argmin(abs(T - 1.82)))
-        print(f"  L={r['L']:3d} N={r['N']:6d}  gap(T={T[k]:.3f}) = {g[k]:.4f}   f_ord: " +
-              " ".join(f"{f:.2f}" for f in r["f_ord"]))
+        line = " ".join(f"{x['T']:.2f}:{x['dE']:.3f}" for x in r["rows"] if "dE" in x)
+        print(f"  L={r['L']:3d} N={r['N']:6d}  {line}")
     return res
 
 
@@ -104,12 +106,17 @@ def pd():
                 continue
             s = load(tag)
             k = int(np.argmax(s["C"]))
-            pts.append(dict(x=x, Tc=float(s["T"][k]), dT=float(s["T"][1] - s["T"][0]), T=s["T"].tolist(), psi=s["psi"].tolist(), C=s["C"].tolist()))
+            psi = s["psi"]; half = 0.5 * (psi[0] + psi[-1]); tpsi = float("nan")
+            for m in range(len(psi) - 1):
+                if psi[m] >= half > psi[m + 1]:
+                    tpsi = float(s["T"][m] + (s["T"][m + 1] - s["T"][m]) * (psi[m] - half) / (psi[m] - psi[m + 1])); break
+            pts.append(dict(x=x, Tc=float(s["T"][k]), T_psi=tpsi, psi_low=float(psi[0]), dT=float(s["T"][1] - s["T"][0]),
+                            T=s["T"].tolist(), psi=psi.tolist(), C=s["C"].tolist()))
         if pts:
             out[lat] = pts
             print(f"\n{lat} phase diagram (T at C_max, grid step {pts[0]['dT']:.2f}):")
             for p in pts:
-                print(f"  x={p['x']:.2f}  Tc ≈ {p['Tc']:.2f}")
+                print(f"  x={p['x']:.2f}  T(C_max) = {p['Tc']:.2f}  T(psi half) = {p['T_psi']:.3f}  psi(low T) = {p['psi_low']:.2f}")
     return out or None
 
 
