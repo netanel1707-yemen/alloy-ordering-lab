@@ -2,11 +2,23 @@
 
 Takes about 2 minutes. Run it before every commit and again on the live site after every push.
 
+## 0. Stamp a new version
+
+```
+python tools/bump_version.py
+```
+
+Adds `?v=<build>` to every file `index.html` loads and writes the same stamp to `<meta name="build">`.
+Without it, browsers and the GitHub Pages cache (about 10 minutes) keep serving the old files after a push,
+and a test of the live site would test the old version.
+
 ## 1. Static check (no browser)
 
 ```
 python tools/check_static.py
 ```
+
+Also fails if a file is not stamped with the current build.
 
 Checks that every file `index.html` loads exists, that `docs/data/research.js` parses and holds every
 dataset the chapters read, that no NaN / Infinity got into the numbers, that brackets balance in each
@@ -37,11 +49,15 @@ Normal visitors never run this: it loads only when the address has `?selftest`.
 
 ## 3. After pushing to GitHub Pages
 
-Wait for the Pages build (about a minute), then repeat step 2 on the live site:
+Wait for the Pages build (about a minute), then repeat step 2 on the live site. Put the build stamp in the
+address too, so the page itself is not served from the cache:
 
 ```
-https://netanel1707-yemen.github.io/alloy-ordering-lab/?selftest
+https://netanel1707-yemen.github.io/alloy-ordering-lab/?selftest&b=<build>
 ```
+
+The result bar shows `build <stamp>`: it must match the stamp from step 0. If it shows an older stamp,
+the live site is still serving the cached version – wait and reload.
 
 ## 4. By eye (only for the chapters that changed)
 

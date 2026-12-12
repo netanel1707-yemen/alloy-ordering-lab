@@ -20,8 +20,18 @@ fails, notes = [], []
 # 1. referenced files
 html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 for ref in re.findall(r'(?:src|href)="([^"#:]+)"', html):
-    if not os.path.exists(os.path.join(ROOT, ref)):
+    if not os.path.exists(os.path.join(ROOT, ref.split("?")[0])):
         fails.append(f"index.html loads a missing file: {ref}")
+
+# 1b. every local file carries the current build stamp (so a push is not hidden by caches)
+build = re.search(r'<meta name="build" content="([^"]+)"', html)
+if not build:
+    fails.append("index.html has no <meta name=build> - run tools/bump_version.py")
+else:
+    for ref in re.findall(r'(?:src|href)="((?:js|css|data)/[^"]+)"', html):
+        if f"?v={build.group(1)}" not in ref:
+            fails.append(f"{ref} is not stamped with build {build.group(1)} - run tools/bump_version.py")
+    notes.append(f"build {build.group(1)}")
 
 # 2-3. research data
 s = open(os.path.join(ROOT, "data", "research.js"), encoding="utf-8").read()

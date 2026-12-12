@@ -100,7 +100,8 @@
     if (window.__lab) window.__lab.pause();
     location.hash = CHAPTERS[0].id;
     res.pass = errors.length === 0 && res.chapters.every(c => !c.blank.length);
-    res.summary = `${res.pass ? 'PASS' : 'FAIL'} · ${res.chapters.length} chapters · ` +
+    res.build = (document.querySelector('meta[name=build]') || {}).content || '?';
+    res.summary = `${res.pass ? 'PASS' : 'FAIL'} · build ${res.build} · ${res.chapters.length} chapters · ` +
       `${res.chapters.reduce((a, c) => a + c.buttons, 0)} buttons · ${res.chapters.reduce((a, c) => a + c.sliders, 0)} sliders · ` +
       `${res.chapters.reduce((a, c) => a + c.canvases, 0)} canvases · ${errors.length} errors`;
     res.done = true;
