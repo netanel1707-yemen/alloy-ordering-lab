@@ -4,7 +4,8 @@
  */
 const R = () => window.RESEARCH || {};
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const PAL = () => [css('--accent'), css('--A'), css('--bad'), css('--good'), css('--muted')];
+// chart series: three hues validated together (dataviz validator, all pairs, each look); green is kept for the live "you are here" marker
+const PAL = () => [css('--s1'), css('--s3'), css('--s2'), css('--good'), css('--muted')];
 
 function chartIn(root, sel, opt, series, extra) {
   const cv = root.querySelector(sel); if (!cv) return;
@@ -30,7 +31,8 @@ function latentSetup(root) {
     const v = sel.map(o => o.q.dE), last = v[v.length - 1], S = last / 1.81;
     root.querySelector('.lhtext').innerHTML = `<b>התוצאה:</b> החום הכמוס לכל אתר הוא ${v.map(x => x.toFixed(3)).join(' → ')} J כשהסריג גדל מ-${sel[0].r.N} ל-${sel[sel.length - 1].r.N} אטומים: <b>לא קטן לאפס</b>. זה מעבר מסדר ראשון אמיתי, ולא אשליה של סריג קטן.
       <br>קפיצת האנטרופיה <span class="ltr">ΔS = Δe/T<sub>c</sub> ≈ ${S.toFixed(2)} k<sub>B</sub></span> לאטום, כשליש מאנטרופיית הערבוב (0.56) – אותה תוצאה כמו בעדות 4, ממדידה אחרת לגמרי.`;
-    root.querySelector('.lhK').textContent = `≈ ${(last * 663 / 1.81 * 8.314 / 1000).toFixed(1)} kJ/mol`;
+    const kj = last * 663 / 1.81 * 8.314462618 / 1000;   // Δe [J per atom] × (k_B·663 K / 1.81) × N_A
+    root.querySelector('.lhK').innerHTML = `<span class="ltr">≈ ${kj.toFixed(1)} kJ/mol</span> (כ-<span class="ltr">${(4 * kj).toFixed(1)} kJ</span> למול Cu₃Au)`;
   }
 }
 // chapter 5: critical exponents from finite-size scaling at Tc
@@ -85,13 +87,13 @@ function heroHTML(title = 'הגרף של מעבר הפאזה') {
       <span class="hero-now">הסימולציה עכשיו: <b class="hnow">–</b></span></div>
     <div class="charts"><div class="chartbox tall"><canvas class="hero1"></canvas></div><div class="chartbox tall"><canvas class="hero2"></canvas></div></div>
     <div class="hero-keys">
-      <span><i style="background:var(--B)"></i><b>מעבר רציף ("חלק")</b> – הסדר דועך בהדרגה עד אפס ב-T<sub>c</sub> (פליז β)</span>
-      <span><i style="background:var(--bad)"></i><b>מעבר מסדר ראשון ("חד")</b> – הסדר קופץ לאפס בבת אחת (Cu₃Au)</span>
+      <span><i style="background:var(--s1)"></i><b>מעבר רציף ("חלק")</b> – הסדר דועך בהדרגה עד אפס ב-T<sub>c</sub> (פליז β)</span>
+      <span><i style="background:var(--s2)"></i><b>מעבר מסדר ראשון ("חד")</b> – הסדר קופץ לאפס בבת אחת (Cu₃Au)</span>
       <span class="dotkey"><i class="dot"></i><b>הנקודה הירוקה</b> = המצב של הסימולציה החיה כרגע</span>
     </div></div>`;
 }
 function heroSetup(root, lab) {
-  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--B');
+  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--s1');   // continuous transition = series blue
   const regions = [{ x0: 0, x1: 1, color: css('--A'), alpha: .09, label: 'פאזה מסודרת', short: 'מסודרת', y: 0.55 },
                    { x0: 1, x1: 2.2, color: B, alpha: .06, label: 'פאזה מופרעת', short: 'מופרעת', y: 0.55 }];
   const W = D.wide || {};
@@ -139,7 +141,7 @@ function zoomHTML() {
   </div>`;
 }
 function zoomSetup(root) {
-  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--B');
+  const D = R(), [c0, c1, c2, c3, cm] = PAL(), B = css('--s1');   // continuous transition = series blue
   const H = D.hi || {};
   const pick = (hi, fb) => hi || fb;
   const SYS = {
@@ -542,7 +544,7 @@ const CHAPTERS = [
     <div class="card" data-tr="2.2"><h4>חם מאוד</h4><div class="tt">T → ∞</div><p>רק אנטרופיה: <b>תמיסה אקראית</b>, ψ = 0, α₁ → 0. אנטרופיית ערבוב k<sub>B</sub>ln2 לאתר.</p></div>
   </div>
   <div class="labslot"></div>
-  <div class="callout"><b>נסו:</b> בחרו "🌡 מול טמפרטורה" ולחצו "סרוק בקירור ↓". הסימולציה תמדוד <span class="ltr">ψ(T)</span> ו-<span class="ltr">C(T)</span> נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (אדום) ולתאוריית השדה הממוצע (מקווקו).</div>
+  <div class="callout"><b>נסו:</b> בחרו "🌡 מול טמפרטורה" ולחצו "סרוק בקירור ↓". הסימולציה תמדוד <span class="ltr">ψ(T)</span> ו-<span class="ltr">C(T)</span> נקודה אחר נקודה ותשווה לפתרון המדויק של אונסאגר (כתום) ולתאוריית השדה הממוצע (מקווקו).</div>
   <h2>מעל T<sub>c</sub>: אין סדר – ויש סדר</h2>
   <p>ממש מעל המעבר ψ = 0 (אין סדר <b>ארוך</b>-טווח), אבל α₁ שלילי: כל אטום עדיין מעדיף שכן מהסוג השני. זה <b>סדר קצר-טווח</b>,
   והוא נמדד בניסוי (פיזור קרני X מפוזר, Cowley 1950 ב-Cu₃Au). שימו לב בגרף "בזמן אמת" ש-α₁ נשאר שלילי גם כש-ψ ≈ 0.</p>
@@ -674,9 +676,9 @@ const CHAPTERS = [
   <div class="callout good lhtext"></div>
   <details class="deep"><summary>להעמקה: השוואה לניסוי, ולמה זה המבחן הנכון</summary><div>
     <p><b>למה זה מכריע:</b> במעבר רציף שתי ה"פאזות" מתמזגות ב-T<sub>c</sub>, וכל הפרש שנראה בסריג קטן <b>קטן</b> כשהסריג גדל, עד אפס. במעבר מסדר ראשון ההפרש נשאר סופי. ב-Cu₃Au ההפרש לא קטן – הוא אפילו עולה מעט, כי בסריג קטן הפאזות "מתערבבות" ומטשטשות את הפער.</p>
-    <p><b>בקלווין:</b> עם הכיול <span class="ltr">T<sub>c</sub> ≈ 663 K</span>, החום הכמוס במודל הוא <span class="ltr lhK"></span> לכל מול אטומים. ערכים ניסויים שפורסמו לאנתלפיית אי-הסדר הם 2–4 kJ/mol, אבל הם כוללים גם את השינוי ההדרגתי סביב המעבר ותרומות של ויברציות, ולכן ההשוואה היא בסדר גודל בלבד: המודל נותן את אותו סדר גודל, ונמוך מעט.</p></div></details>
+    <p><b>בקלווין:</b> עם הכיול <span class="ltr">T<sub>c</sub> ≈ 663 K</span>, החום הכמוס במודל הוא <span class="lhK"></span> לכל מול אטומים (יחידת Cu₃Au מכילה 4 אטומים). ערכים ניסויים שפורסמו לאנתלפיית אי-הסדר הם כמה kJ/mol, והם כוללים גם את השינוי ההדרגתי סביב המעבר ותרומות של ויברציות. לכן ההשוואה היא בסדר גודל בלבד, ותלויה בבסיס (מול אטומים או מול Cu₃Au). הכיול נשען על נקודה ניסויית אחת (T<sub>c</sub>), ולכן גם המספר בקלווין הוא הערכה.</p></div></details>
   <h2>נסו בעצמכם <span class="pill livep">חי</span></h2>
-  <p>הסימולציה מוכנה ב-Cu₃Au קצת מעל T<sub>c</sub>, מתחילה מסדר מושלם ומציגה היסטוגרמה. נסו: חמם לאט / קרר לאט ושימו לב לטמפרטורה שבה הסדר נעלם בכל כיוון.</p>
+  <p>הסימולציה מוכנה ב-Cu₃Au קצת מעל T<sub>c</sub>, מתחילה מסדר מושלם ומציגה היסטוגרמה. נסו: חממו לאט / קררו לאט ושימו לב לטמפרטורה שבה הסדר נעלם בכל כיוון.</p>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
     ${showme('Cu₃Au בחימום (מסדר)', { lattice: 'fcc', L: 8, xA: 0.25, Tr: 0.9, init: 'ordered', reload: true, tab: 'time', autorun: true })}
     ${showme('פליז β ליד Tc', { lattice: 'bcc', L: 10, xA: 0.5, Tr: 1.0, init: 'ordered', reload: true, tab: 'hist', autorun: true })}
@@ -765,6 +767,7 @@ const CHAPTERS = [
   <p>ממש ב-T<sub>c</sub> הסדר והסוספטיביליות תלויים בגודל הסריג כחוק חזקה: <span class="ltr">ψ ∝ L<sup>−β/ν</sup></span>, <span class="ltr">χ ∝ L<sup>γ/ν</sup></span>. בגרף לוגריתמי אלה קווים ישרים, <b>והשיפוע הוא המעריך</b>. מדדנו ארבעה גדלים, עד 16,000 אטומים.</p>
   <div class="charts"><div class="chartbox tall"><canvas class="ex1"></canvas></div><div class="chartbox tall"><canvas class="ex2"></canvas></div></div>
   <table class="t"><tr><th>מעריך</th><th>נמדד (GPU)</th><th>איזינג 3D</th><th>שדה ממוצע</th></tr><tbody class="extab"></tbody></table>
+  <p class="cap">± = סטיית תקן אחת, מ-jackknife (מחיקת גודל סריג אחד בכל פעם). ההתאמה היא חוק חזקה טהור, בלי תיקוני סקיילינג, ולכן יש גם שגיאה שיטתית קטנה שלא כלולה במספר.</p>
   <div class="callout good"><b>התוצאה:</b> שני המעריכים מתאימים לאיזינג התלת-ממדי בתוך פס השגיאה. השדה הממוצע נפסל דרך β/ν: הוא מנבא 1, כמעט כפול.
     <br><b>חשיבה ביקורתית:</b> ב-γ/ν שתי התאוריות קרובות (1.964 מול 2), וההבדל קטן מפס השגיאה שלנו – כלומר γ/ν לבדו <b>לא מכריע</b>, ו-β/ν כן. שגיאה: jackknife על הגדלים; תיקונים של סריג קטן יכולים להזיז את התוצאה מעט.</div>
   <div class="callout good"><b>אוניברסליות:</b> המעריכים תלויים רק בממד ובסימטריה. לכן פליז β ונקודה קריטית של נוזל–גז (CO₂, Xe) חולקים את אותו β ≈ 0.33 – ניבוי של מודל צעצוע שמתאים לניסוי.</div>
@@ -882,7 +885,7 @@ const CHAPTERS = [
       fcc: { n: 4, z: 12, x: 0.25, Tc: 1.81, Tbw: 3.28, data: D.fcc_heat, lab: { lattice: 'fcc', L: 8, xA: 0.25 },
         txt: 'Cu₃Au: שתי התאוריות מסכימות שהמעבר <b>חד</b> – אבל השדה הממוצע מגזים ב-81% ב-T<sub>c</sub>. התסכול בסריג fcc מוריד את T<sub>c</sub> כמעט בחצי.' },
       square: { n: 2, z: 4, x: 0.5, Tc: 2.269, Tbw: 4, data: D.square, lab: { lattice: 'square', L: 48, xA: 0.5 }, exact: true,
-        txt: 'דו-ממד: כאן יש פתרון מדויק (אונסאגר, אדום). השדה הממוצע מגזים ב-76% – ככל שהממד נמוך, התנודות חשובות יותר.' },
+        txt: 'דו-ממד: כאן יש פתרון מדויק (אונסאגר, כתום). השדה הממוצע מגזים ב-76% – ככל שהממד נמוך, התנודות חשובות יותר.' },
     };
     const show = k => {
       const s = SYS[k], Ts = [...Array(200).keys()].map(i => 0.3 * s.Tc + i / 199 * (1.15 * s.Tbw - 0.3 * s.Tc));

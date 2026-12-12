@@ -202,8 +202,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); direction: ltr; }
 .evidence .card { padding: 12px 14px; }
 .evidence h4 { margin: 0 0 4px; font-size: 15px; }
 .pill { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 20px; font-weight: 500; }
-.pill.smooth { background: color-mix(in srgb, var(--B) 15%, var(--card)); color: var(--B); }
-.pill.sharp { background: color-mix(in srgb, var(--bad) 13%, var(--card)); color: var(--bad); }
+.pill.smooth { background: color-mix(in srgb, var(--s1) 16%, var(--card)); color: var(--ink); box-shadow: inset 3px 0 0 var(--s1); }
+.pill.sharp { background: color-mix(in srgb, var(--s2) 16%, var(--card)); color: var(--ink); box-shadow: inset 3px 0 0 var(--s2); }
 .pill.data { background: color-mix(in srgb, var(--accent) 13%, var(--card)); color: var(--accent); }
 .pill.livep { background: color-mix(in srgb, var(--good) 13%, var(--card)); color: var(--good); }
 
@@ -477,3 +477,8 @@ html:not([data-skin=forge]) .tq span { background: color-mix(in srgb, var(--gold
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M1 1.5H6C8 1.5 8.5 8.5 10 8.5H15' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .brand small { border-inline-start: 1px solid var(--line); padding-inline-start: 10px; }
+
+/* chart series hues, validated as a set per look (light, dark, forge): blue, orange, teal */
+:root { --s1: #257de0; --s2: #e0602a; --s3: #00a383; }
+[data-theme=dark] { --s1: #338ced; --s2: #e76624; --s3: #00a888; }
+[data-skin=forge] { --s1: #3f93dc; --s2: #ec7428; --s3: #1fa883; }

@@ -335,7 +335,7 @@ class Lab {
     const acc = css('--accent'), good = css('--good'), muted = css('--muted'), bad = css('--bad');
     const tc = this.tc(), known = !!tcRefFor(this.p), ref = this.refCurve(), ser = [];
     if (ref) {
-      const col = ref.type === 'sharp' ? bad : css('--B');
+      const col = ref.type === 'sharp' ? css('--s2') : css('--s1');   // same hues as the opening graph: continuous blue, sharp orange
       ser.push({ x: ref.main.x, y: ref.main.y, color: col, width: 2 });
       if (ref.alt) ser.push({ x: ref.alt.x, y: ref.alt.y, color: col, width: 1.5, dash: [4, 3] });
     }
@@ -364,16 +364,16 @@ class Lab {
     if (this.tab === 'time') {
       const S = this.series, t = S.map(r => r[0]);
       this.ch1.opt = { x: 'זמן (MCS)', y: 'ψ , α₁', yr: [-1.05, 1.55] };     // head-room above ψ = 1 for the legend
-      this.ch1.set([{ name: 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: acc },
-        { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: A }]);
+      this.ch1.set([{ name: 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: css('--s1') },
+        { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: css('--s2') }]);
       this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
-      this.ch2.set([{ name: 'אנרגיה לאתר', x: t, y: S.map(r => r[2]), color: good }]);
+      this.ch2.set([{ name: 'אנרגיה לאתר', x: t, y: S.map(r => r[2]), color: css('--s3') }]);
       cap.textContent = 'ψ = 1 סדר מושלם, ψ ≈ 0 אין סדר. α₁ < 0: אטום מעדיף שכן מהסוג השני (סדר מקומי). צעד זמן (MCS) = ניסיון החלפה אחד לכל אטום.';
     } else if (this.tab === 'scan') {
       const P = this.scanPts, T = P.map(p => p.T);
       const L = Theory.LATTICES[this.p.lattice];
       const Tf = [...Array(120).keys()].map(k => 0.5 * tc + k / 119 * 1.2 * tc);
-      const ser1 = [{ name: 'מונטה קרלו (חי)', x: T, y: P.map(p => p.psi), color: acc, points: true, line: false }];
+      const ser1 = [{ name: 'מונטה קרלו (חי)', x: T, y: P.map(p => p.psi), color: css('--s1'), points: true, line: false }];
       if (this.p.J1 > 0.02 && this.p.J2 === 0) {      // Bragg–Williams of the same model (ordering, nearest neighbours)
         const jj = this.p.J1;
         const bwTs = [...Array(140).keys()].map(k => 0.5 * tc + k / 139 * (Math.max(1.6 * tc, 1.15 * L.z * 0.5 * jj) - 0.5 * tc));
@@ -381,11 +381,11 @@ class Lab {
         ser1.push({ name: 'שדה ממוצע (Bragg–Williams)', x: bwTs, y: bw.map(b => b.psi), color: muted, dash: [6, 4] });
       }
       if (ref && this.p.lattice === 'square' && Math.abs(this.p.xA - 0.5) < 0.01)
-        ser1.push({ name: 'מדויק (אונסאגר/יאנג)', x: Tf, y: Tf.map(Theory.yang), color: bad, width: 1.5 });
+        ser1.push({ name: 'מדויק (אונסאגר/יאנג)', x: Tf, y: Tf.map(Theory.yang), color: css('--s2'), width: 1.5 });
       this.ch1.opt = { x: 'T / J', y: 'ψ', yr: [0, 1.02] };
       this.ch1.set(ser1, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: 'bl' });
       this.ch2.opt = { x: 'T / J', y: 'C / k_B   (חום סגולי)' };
-      this.ch2.set([{ name: 'C = N·Var(e)/T²', x: T, y: P.map(p => p.C), color: bad, points: true }], { vlines: ref ? [{ x: tc, label: 'Tc' }] : [] });
+      this.ch2.set([{ name: 'C = N·Var(e)/T²', x: T, y: P.map(p => p.C), color: css('--s2'), points: true }], { vlines: ref ? [{ x: tc, label: 'Tc' }] : [] });
       cap.textContent = 'כל נקודה: הגעה לשיווי משקל ואז ממוצע על מאות צעדים. החום הסגולי מחושב מתנודות האנרגיה (תנודה–דיסיפציה). קו מקווקו: תאוריית השדה הממוצע של אותו מודל – שימו לב כמה היא מגזימה ב-Tc.';
     } else {
       const E = this.ehist; if (E.length < 20) { this.ch1.set([]); this.ch2.set([]); cap.textContent = 'הפעילו את הסימולציה בטמפרטורה קבועה כדי לאסוף היסטוגרמה.'; return; }
@@ -393,10 +393,10 @@ class Lab {
       E.forEach(e => h[Math.min(nb - 1, Math.floor((e - lo) / w))]++);
       const xs = h.map((_, i) => lo + (i + 0.5) * w);
       this.ch1.opt = { x: 'e / J', y: 'P(e)  (שכיחות)' };
-      this.ch1.set([{ x: xs, y: h.map(v => v / E.length / w), color: acc, bars: true }]);
+      this.ch1.set([{ x: xs, y: h.map(v => v / E.length / w), color: css('--s1'), bars: true }]);
       const t = this.series.map(r => r[0]);
       this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
-      this.ch2.set([{ x: t, y: this.series.map(r => r[2]), color: good }]);
+      this.ch2.set([{ x: t, y: this.series.map(r => r[2]), color: css('--s3') }]);
       cap.textContent = `התפלגות האנרגיה ב-T = ${this.p.T.toFixed(3)} (מאופסת בכל שינוי טמפרטורה). פסגה אחת = פאזה אחת. שתי פסגות ליד Tc = דו-קיום שתי פאזות ⇒ מעבר מסדר ראשון.`;
     }
   }
