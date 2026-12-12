@@ -25,6 +25,7 @@
   --r: 14px;
 }
 [data-theme=dark] {
+  color-scheme: dark;
   --bg: #11151f;
   --bg2: #161b27;
   --card: #1a2030;
@@ -62,7 +63,7 @@ body.present { font-size: 19px; }
 .top .spacer { flex: 1; }
 .iconbtn {
   border: 1px solid var(--line); background: var(--card); color: var(--ink2); border-radius: 10px;
-  padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; transition: .15s;
+  padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s;
 }
 .iconbtn:hover { border-color: var(--accent); color: var(--accent); }
 
@@ -75,7 +76,7 @@ nav.toc {
 nav.toc .group { color: var(--muted); font-size: 12px; letter-spacing: .04em; margin: 16px 10px 6px; }
 nav.toc a {
   display: flex; gap: 10px; align-items: baseline; padding: 7px 10px; border-radius: 9px;
-  color: var(--ink2); text-decoration: none; font-size: 14.5px; transition: .15s;
+  color: var(--ink2); text-decoration: none; font-size: 14.5px; transition: background-color .15s, color .15s;
 }
 nav.toc a .n { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 16px; }
 nav.toc a:hover { background: var(--bg2); }
@@ -138,7 +139,7 @@ table.t td.num { font-family: var(--mono); direction: ltr; text-align: end; }
 .chapnav { display: flex; justify-content: space-between; margin-top: 30px; }
 .btn {
   border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px;
-  padding: 8px 16px; font: inherit; font-size: 14.5px; cursor: pointer; transition: .15s; display: inline-flex; gap: 6px; align-items: center;
+  padding: 8px 16px; font: inherit; font-size: 14.5px; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; display: inline-flex; gap: 6px; align-items: center;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -188,7 +189,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); direction: ltr; }
 
 /* interpretation cards (chapter 0) */
 .worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-.world { cursor: pointer; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); transition: .15s; }
+.world { cursor: pointer; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s; }
 .world:hover, .world.on { border-color: var(--accent); background: var(--accent-soft); }
 .world b { display: block; }
 .world small { color: var(--muted); }
@@ -204,7 +205,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); direction: ltr; }
 .pill.livep { background: color-mix(in srgb, var(--good) 13%, var(--card)); color: var(--good); }
 
 .limits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.limits .card { padding: 12px 14px; cursor: pointer; transition: .15s; }
+.limits .card { padding: 12px 14px; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; }
 .limits .card:hover { border-color: var(--accent); }
 .limits h4 { margin: 0; font-size: 15px; }
 .limits .tt { font-family: var(--mono); color: var(--accent); font-size: 13px; direction: ltr; }
@@ -237,7 +238,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 50px; border-top: 1px
 .tslider .tlab output { font-family: var(--mono); direction: ltr; display: inline-block; }
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1; padding: 6px 4px; font-size: 13.5px; }
-.seg[data-k=start] button, .seg[data-k=ramp] button { transition: .12s; }
+.seg[data-k=start] button, .seg[data-k=ramp] button { transition: background-color .12s, border-color .12s, color .12s; }
 .seg[data-k=start] button:hover, .seg[data-k=ramp] button:hover { background: var(--accent-soft); color: var(--accent); }
 details.adv summary { cursor: pointer; color: var(--muted); font-size: 13.5px; list-style: none; }
 details.adv summary:hover { color: var(--accent); }
@@ -259,7 +260,7 @@ details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
 
 /* film strip of equilibrium snapshots */
 .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 10px 0 4px; }
-.strip .frame { margin: 0; cursor: pointer; border-radius: 10px; padding: 6px; border: 1px solid var(--line); background: var(--card); transition: .15s; }
+.strip .frame { margin: 0; cursor: pointer; border-radius: 10px; padding: 6px; border: 1px solid var(--line); background: var(--card); transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s; }
 .strip .frame:hover { border-color: var(--accent); transform: translateY(-2px); }
 .strip canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; display: block; }
 .strip figcaption { display: flex; justify-content: space-between; gap: 4px; font-size: 12.5px; margin-top: 5px; flex-wrap: wrap; }
@@ -395,3 +396,18 @@ details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
 .achpanel li b { display: block; font-weight: 500; }
 .achpanel li span { font-size: 13px; color: var(--muted); }
 #ach b { font-family: var(--pix); font-size: 10px; }
+
+/* ---- accessibility & polish (web interface guidelines review) ---- */
+.skip { position: absolute; inset-inline-start: 8px; top: -60px; z-index: 100; background: var(--ink); color: var(--card); padding: 8px 14px; border-radius: 8px; text-decoration: none; }
+.skip:focus { top: 8px; }
+:focus-visible { outline: 3px solid var(--accent, #2d6cdf); outline-offset: 2px; border-radius: 4px; }
+main:focus { outline: none; }
+.chapter h1, .chapter h2, .chapter h3 { text-wrap: balance; scroll-margin-top: 72px; }
+.chapter p { text-wrap: pretty; }
+.num, output, .t td, .read b, .big { font-variant-numeric: tabular-nums; }
+button, a, input[type=range], select, summary, [role=button] { touch-action: manipulation; }
+[role=button] { cursor: pointer; }
+html[data-skin=forge] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

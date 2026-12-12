@@ -8,6 +8,8 @@
 class Chart {
   constructor(canvas, opt = {}) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.opt = opt;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `גרף: ${opt.title || ''} (${opt.y || ''} מול ${opt.x || ''})`);
     this.series = []; this.extra = {}; this.hover = null;
     new ResizeObserver(() => this.draw()).observe(canvas);
     canvas.addEventListener('mousemove', e => { const r = canvas.getBoundingClientRect(); this.hover = [e.clientX - r.left, e.clientY - r.top]; this.draw(); });

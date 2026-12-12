@@ -71,7 +71,7 @@
   const counter = () => { const n = document.querySelector('.achn'); if (n) n.textContent = got.size; };
   counter();
 
-  const toastBox = document.createElement('div'); toastBox.className = 'toasts forge-only'; document.body.appendChild(toastBox);
+  const toastBox = document.createElement('div'); toastBox.className = 'toasts forge-only'; toastBox.setAttribute('role', 'status'); toastBox.setAttribute('aria-live', 'polite'); document.body.appendChild(toastBox);
   function unlock(id) {
     if (got.has(id)) return;
     got.add(id); localStorage.setItem('ach', JSON.stringify([...got])); counter();
@@ -93,7 +93,8 @@
     panel.querySelector('.achclose').onclick = () => { panel.hidden = true; };
     panel.querySelector('.achreset').onclick = () => { got = new Set(); localStorage.setItem('ach', '[]'); counter(); drawPanel(); };
   }
-  document.getElementById('ach').onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) drawPanel(); };
+  document.getElementById('ach').onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) { drawPanel(); panel.querySelector('.achclose').focus(); } };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { panel.hidden = true; document.getElementById('ach').focus(); } });
 
   // chapter visits
   function visit(id) {

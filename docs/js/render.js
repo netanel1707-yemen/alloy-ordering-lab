@@ -87,6 +87,17 @@ class Render3D {
     canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (!drag) return; this.yaw += (e.clientX - drag[0]) * 0.008; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + (e.clientY - drag[1]) * 0.008)); drag = [e.clientX, e.clientY]; this.draw(this.last); });
     canvas.addEventListener('pointerup', () => { drag = null; });
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'סריג תלת-ממדי. חצים: סיבוב, פלוס/מינוס: הגדלה');
+    canvas.addEventListener('keydown', e => {
+      const k = e.key, st = 0.12;
+      if (k === 'ArrowLeft') this.yaw -= st; else if (k === 'ArrowRight') this.yaw += st;
+      else if (k === 'ArrowUp') this.pitch = Math.max(-1.5, this.pitch - st); else if (k === 'ArrowDown') this.pitch = Math.min(1.5, this.pitch + st);
+      else if (k === '+' || k === '=') this.zoom = Math.min(4, this.zoom * 1.1); else if (k === '-') this.zoom = Math.max(0.4, this.zoom / 1.1);
+      else return;
+      e.preventDefault(); this.draw(this.last);
+    });
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(0.4, Math.min(4, this.zoom * (e.deltaY > 0 ? 0.92 : 1.08))); this.draw(this.last); }, { passive: false });
   }
   setLattice(info) {

@@ -248,7 +248,7 @@ function stripSetup(root, lab) {
     fig.className = 'frame' + (fr.f < 1 ? ' below' : fr.f > 1 ? ' above' : ' at');
     fig.innerHTML = `<figcaption><b class="ltr">T/T<sub>c</sub> = ${fr.f}</b><span class="ltr">ψ = ${fr.psi.toFixed(2)}</span></figcaption><small>${STRIP_TXT[fr.f] || ''}</small>`;
     fig.prepend(cv);
-    fig.onclick = () => { lab.setT(fr.f * lab.tc(), true); lab.clickSeg('tab', 'time'); lab.run(); lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    fig.onclick = () => { lab.setT(fr.f * lab.tc(), true); lab.clickSeg('tab', 'time'); lab.run(); lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); };
     box.appendChild(fig);
   }
   root.querySelector('.stripcap').innerHTML = `סריג ${S.L}×${S.L} (${S.L * S.L} אטומים), דינמיקת Kawasaki על ה-GPU. מתחת ל-T<sub>c</sub> ההתחלה מסודרת ומעליה אקראית, כדי שלא יישארו תחומים "מההתחלה".
@@ -515,7 +515,7 @@ const CHAPTERS = [
     root.querySelector('.bJ0').onclick = () => {
       ['.vAA', '.vBB', '.vAB'].forEach(q => root.querySelector(q).value = -1); upd();
       root.querySelector('.bapplyJ').click();
-      root.querySelector('.labslot').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      root.querySelector('.labslot').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     };
     root.querySelector('.bapplyJ').onclick = () => {
       // keep T fixed in units of |J| so the comparison is fair
@@ -561,7 +561,7 @@ const CHAPTERS = [
       const tr = +c.dataset.tr; lab.setT(tr * lab.tc(), true);
       if (tr < 0.1) lab.engine.send('order');
       lab.clickSeg('tab', 'time'); lab.run();
-      lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     });
   } },
 
