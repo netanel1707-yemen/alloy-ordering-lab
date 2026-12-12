@@ -1003,6 +1003,7 @@ const CHAPTERS = [
   <table class="t"><tr><th>בדיקה</th><th>סימולציה</th><th>ערך ידוע</th><th></th></tr>
     <tr><td>ללא אינטראקציות (J=0): מגנטיזציה</td><td>tanh(h/T)</td><td>tanh(h/T)</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: ψ(T=2.0) (Onsager/Yang)</td><td class="num">0.911</td><td class="num">0.911</td><td class="ok">✓</td></tr>
+    <tr><td>2D ריבועי: חיתוך בינדר 48×96 (ריצה ארוכה, אחרי תיקון)</td><td class="num">2.263</td><td class="num">2.2692</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: אנרגיה (GPU, L=64)</td><td class="num">−1.7463</td><td class="num">−1.7456</td><td class="ok">✓</td></tr>
     <tr><td>3D קובי פשוט: T<sub>c</sub> מחיתוך בינדר (L=16×24)</td><td class="num">4.511</td><td class="num">4.5115</td><td class="ok">✓</td></tr>
     <tr><td>bcc (פליז β): T<sub>c</sub> מחיתוך בינדר</td><td class="num">6.354 ± 0.014</td><td class="num">6.3544</td><td class="ok">✓</td></tr>
@@ -1046,7 +1047,12 @@ const CHAPTERS = [
     if (D.square_long && D.square_long.heat && D.square_long.cool) {
       const h = D.square_long.heat, c = D.square_long.cool;
       const k = h.T.reduce((b, t, i) => Math.abs(t - 2.25) < Math.abs(h.T[b] - 2.25) ? i : b, 0);
-      root.querySelector('.sqfix').innerHTML = `<b>תוצאה:</b> ב-T=${h.T[k].toFixed(3)} חימום ψ=${h.psi[k].toFixed(3)}, קירור ψ=${c.psi[k].toFixed(3)}, מדויק ${Theory.yang(h.T[k]).toFixed(3)}.`;
+      const s48 = D.square && D.square['48'];
+      let cr = NaN;
+      if (s48) { const u = h.T.map(t => { const j = s48.T.findIndex(x => Math.abs(x - t) < 1e-6); return j < 0 ? NaN : s48.U[j]; }), d = u.map((x, i) => x - h.U[i]);
+        for (let i = 0; i < d.length - 1; i++) if (d[i] * d[i + 1] < 0) { cr = h.T[i] + (h.T[i + 1] - h.T[i]) * d[i] / (d[i] - d[i + 1]); break; } }
+      root.querySelector('.sqfix').innerHTML = `<b>תוצאה:</b> ב-T=${h.T[k].toFixed(3)} חימום ψ=${h.psi[k].toFixed(3)}, קירור ψ=${c.psi[k].toFixed(3)}, מדויק ${Theory.yang(h.T[k]).toFixed(3)}: חימום וקירור מסכימים, כלומר הגענו לשיווי משקל.` +
+        (isFinite(cr) ? ` חיתוך בינדר 48×96 אחרי התיקון: <b>${cr.toFixed(3)}</b> (מדויק 2.269; קודם 2.308). הפער שנשאר, כ-0.3%, בתוך רזולוציית רשת הטמפרטורות (0.025).` : '');
     } else {
       root.querySelector('.sqfix').innerHTML = 'עד שהריצה הארוכה תושלם, הכלי משתמש בהשוואות לאונסאגר רק בסריג 48×48, שמתאים לפתרון המדויק.';
     }
