@@ -131,7 +131,7 @@ table.t td.num { font-family: var(--mono); direction: ltr; text-align: end; }
 /* "what the model explains / misses" */
 .modelbox { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 34px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
 .modelbox > div { padding: 14px 18px; }
-.modelbox h4 { margin: 0 0 6px; font-size: 15px; }
+.modelbox h3, .modelbox h4 { margin: 0 0 6px; font-size: 15px; }
 .modelbox ul { margin: 0; padding-inline-start: 18px; font-size: .94em; color: var(--ink2); }
 .modelbox .yes { background: color-mix(in srgb, var(--good) 7%, var(--card)); }
 .modelbox .yes h4 { color: var(--good); }
@@ -540,3 +540,16 @@ body.present .toasts, body.present .letter { display: none; }
 
 .charts.one { grid-template-columns: 1fr; }
 .hyt td.num { white-space: nowrap; }
+
+/* text-safe status inks (WCAG AA 4.5:1): the status colours stay for marks and charts, text uses these */
+html:not([data-skin=forge]) { --muted: #5b626a; --good-ink: #1a6f4a; --warn-ink: #95520f; --bad-ink: #b03a48; }
+html[data-theme=dark]:not([data-skin=forge]), html[data-skin=forge] { --good-ink: #4cc792; --warn-ink: #f0a050; --bad-ink: #f08090; }
+html[data-theme=dark]:not([data-skin=forge]) { --muted: #8e96a8; }
+.live, .pill.livep, .ok, .hero-now b, .modelbox .yes h4, .modelbox .yes h3, .strip .frame.below figcaption b { color: var(--good-ink); }
+.modelbox .miss h4, .modelbox .miss h3 { color: var(--warn-ink); }
+.no, .strip .frame.above figcaption b, .tc-scale i { color: var(--bad-ink); }
+[data-theme=dark] .btn.primary, [data-theme=dark] .btn.primary:hover, [data-theme=dark] .seg button.on { color: #1b1410; }
+html[data-theme=dark]:not([data-skin=forge]) .tcmark, html[data-theme=dark]:not([data-skin=forge]) .tq span { color: #d9b44a; }
+[data-skin=forge] .btn.primary { background: #a8441a; }
+html .chapter .modelbox h3 { font-family: var(--font); font-weight: 600; font-size: 15px; margin: 0 0 6px; letter-spacing: normal; }
+html .chapter .modelbox h3::before { content: none; }

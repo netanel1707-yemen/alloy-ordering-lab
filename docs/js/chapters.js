@@ -216,8 +216,8 @@ const MODEL_BOX = {
   },
 };
 function modelBox(yes, no) {
-  return `<div class="modelbox"><div class="yes"><h4>✔ מה מודל איזינג מסביר כאן</h4><ul>${yes.map(x => `<li>${x}</li>`).join('')}</ul></div>
-    <div class="miss"><h4>✘ מה חסר במודל</h4><ul>${no.map(x => `<li>${x}</li>`).join('')}</ul></div>
+  return `<div class="modelbox"><div class="yes"><h3>✔ מה מודל איזינג מסביר כאן</h3><ul>${yes.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="miss"><h3>✘ מה חסר במודל</h3><ul>${no.map(x => `<li>${x}</li>`).join('')}</ul></div>
     <div class="foot">בהמשך יתווספו לכלי "מודלים משלימים" (CVM, עיוות סריג ועוד) שסוגרים את השורות בעמודה השמאלית.</div></div>`;
 }
 // the preset goes into an HTML attribute: escape it so quotes in a hint text cannot break the markup
