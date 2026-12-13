@@ -59,6 +59,47 @@ function loopSetup(root, lab) {
   draw();
 }
 
+// chapter 4: hysteresis loop statistics from the GPU (256 replicas per run)
+function hystStats(root) {
+  const H = ((R().stats || {}).hysteresis || {}).runs;
+  if (!H || !H.length) { noData(root, '.hy1'); noData(root, '.hy2'); return; }
+  const [c0, c1, c2, c3, cm] = PAL(), HEAT = css('--bad'), COOL = css('--s1');
+  const NAME = { fcc: 'Cu₃Au', bcc: 'פליז β' }, f3 = v => v == null ? '—' : v.toFixed(3), fe = v => v == null ? '—' : v < 0.0005 ? '<0.001' : v.toFixed(3);
+  const norm = r => { const a = r.e_up[0], b = r.e_up[r.e_up.length - 1]; return v => (v - a) / (b - a); };
+  // left: the average loop of the slowest run of each system at the smaller lattice
+  const slow = k => H.filter(r => r.kind === k).sort((a, b) => a.L - b.L || b.rate - a.rate)[0];
+  const ser = [];
+  for (const k of ['fcc', 'bcc']) { const r = slow(k); if (!r) continue; const n = norm(r), d = k === 'bcc' ? [6, 4] : null;
+    ser.push({ name: `${NAME[k]} חימום`, x: r.T, y: r.e_up.map(n), color: HEAT, dash: d, width: 2 },
+             { name: `${NAME[k]} קירור`, x: r.T, y: r.e_dn.map(n), color: COOL, dash: d, width: 2 }); }
+  const s0 = slow('fcc') || slow('bcc');
+  chartIn(root, '.hy1', { x: 'T / Tc', y: 'אנרגיה מנורמלת (0 מסודר, 1 מופרע)', xr: [0.8, 1.25], yr: [-0.05, 1.08],
+    title: `הלולאה הממוצעת (L=${s0.L}, הקצב האיטי ביותר; רציף = Cu₃Au, מקווקו = פליז)` }, ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'tl' });
+  // right: loop width vs rate
+  const groups = {}; H.forEach(r => (groups[r.kind + r.L] = groups[r.kind + r.L] || []).push(r));
+  const colOf = { fcc12: c2, fcc16: c3, bcc12: c0, bcc16: c1 };
+  const wser = Object.entries(groups).map(([g, rs]) => { rs = rs.filter(r => r.e.width[0] != null).sort((a, b) => a.rate - b.rate);
+    return { name: `${NAME[rs[0] ? rs[0].kind : g.slice(0, 3)]} L=${g.slice(3)}`, x: rs.map(r => r.rate), y: rs.map(r => r.e.width[0]), err: rs.map(r => r.e.width[1] || 0),
+             color: colOf[g] || cm, points: true, band: false, dash: g.startsWith('bcc') ? [6, 4] : null }; }).filter(s => s.x.length);
+  wser.push({ name: 'אין לולאה', x: [5, 3000], y: [0, 0], color: cm, dash: [2, 4] });
+  chartIn(root, '.hy2', { x: 'קצב (צעדי MC לכל 0.01·Tc), איטי ימינה', y: 'רוחב הלולאה / Tc', xlog: true, title: 'רוחב הלולאה מול הקצב' }, wser, { legend: 'tr' });
+  // table
+  const rows = H.slice().sort((a, b) => a.kind.localeCompare(b.kind) || a.L - b.L || a.rate - b.rate);
+  root.querySelector('.hytab').innerHTML = rows.map(r => `<tr><td>${NAME[r.kind]}</td><td class="num">${r.L} (${r.N})</td><td class="num">${r.rate}</td>
+    <td class="num">${f3(r.e.heat[0])} ± ${fe(r.e.heat[1])}</td>${r.e.cool[0] == null ? '<td>לא חזר</td>' : `<td class="num">${f3(r.e.cool[0])} ± ${fe(r.e.cool[1])}</td>`}
+    <td class="num">${r.e.width[0] == null ? '—' : f3(r.e.width[0]) + ' ± ' + fe(r.e.width[1])}</td><td class="num">${r.e.reordered}/${r.R}</td></tr>`).join('');
+  // text, computed from the data
+  const at = (k, L) => (groups[k + L] || []).filter(r => r.e.width[0] != null).sort((a, b) => a.rate - b.rate);
+  const fb = at('bcc', 12), ff = at('fcc', 12), out = [];
+  if (fb.length > 1) { const a = fb[0], b = fb[fb.length - 1];
+    const zero = Math.abs(b.e.width[0]) < 3 * (b.e.width[1] || 0);
+    out.push(`<b>פליז β (מעבר רציף):</b> כשהקצב יורד פי ${Math.round(b.rate / a.rate)}, הרוחב יורד מ-<span class="ltr">${f3(a.e.width[0])}</span> ל-<span class="ltr">${f3(b.e.width[0])} ± ${fe(b.e.width[1])}</span>·T<sub>c</sub>${zero ? ', כלומר אפס בתוך השגיאה' : `, קטן פי ${Math.round(a.e.width[0] / Math.max(b.e.width[0], 1e-4))}`}. הלולאה של מעבר רציף היא רק פיגור: המערכת לא מספיקה להתעדכן, וכשנותנים לה זמן היא נעלמת.`); }
+  if (ff.length) { const a = ff[0], b = ff[ff.length - 1], never = H.filter(r => r.kind === 'fcc' && r.e.reordered < r.R / 2);
+    const same = fb.find(x => x.rate === b.rate), times = same ? Math.round(b.e.width[0] / Math.max(same.e.width[0], 1e-3)) : null;
+    out.push(`<b>Cu₃Au (מעבר חד):</b> גם בקצב האיטי ביותר שהרצנו (${b.rate}) הרוחב הוא <span class="ltr">${f3(b.e.width[0])} ± ${fe(b.e.width[1])}</span>·T<sub>c</sub>${ff.length > 1 ? `, לעומת <span class="ltr">${f3(a.e.width[0])}</span> בקצב ${a.rate}` : ''}: הוא קטן כשמאטים, אבל ${times ? `באותו קצב הוא רחב פי ${times} מזה של הפליז` : 'נשאר רחב בהרבה מזה של הפליז'}.${never.length ? ` בקצבים המהירים חלק גדול מהרפליקות בכלל <b>לא חזר לסדר</b> עד 0.8·T<sub>c</sub> (קירור-על חזק), ולכן שם הרוחב האמיתי גדול עוד יותר מהמוצג.` : ''}`); }
+  out.push(`<b>חשיבה ביקורתית:</b> גם במעבר חד, לולאה בסימולציה סופית היא <b>קינטית</b>: בקצב איטי מספיק ובסריג סופי היא הייתה מצטמצמת לבסוף, כי המערכת יכולה לחצות את המחסום. ההבדל בין המעברים הוא <b>כמה מהר</b> היא מתכווצת: בפליז היא נעלמת כמעט מיד, וב-Cu₃Au היא נשארת רחבה גם בקצב איטי פי ${ff.length > 1 ? Math.round(ff[ff.length - 1].rate / ff[0].rate) : 'כמה'}. זה סימן ההיכר של מחסום: זמן ההמתנה לגרעין גדל אקספוננציאלית ככל שמתקרבים ל-T<sub>c</sub>. החימום של Cu₃Au עובר את T<sub>c</sub> (=1) בבירור, כלומר גם חימום-על נמדד, לא רק קירור-על.`);
+  root.querySelector('.hytext').innerHTML = out.join('<br>');
+}
 // chapter 4, evidence 5: latent heat of Cu3Au vs lattice size
 function latentSetup(root) {
   const F = R().first_fcc, [c0, c1, c2, , cm] = PAL(), cols = [cm, c1, c2];
@@ -68,13 +109,22 @@ function latentSetup(root) {
     F.map((r, i) => { const q = r.rows.filter(x => x.dE !== undefined);
       return { name: `L=${r.L} (${r.N} אטומים)`, x: q.map(x => x.T), y: q.map(x => x.dE), err: q.map(x => x.dE_err), color: cols[i % 3], points: true }; }),
     { vlines: [{ x: 1.81, label: 'Tc' }], legend: 'bl' });
-  const T0 = 1.80, sel = F.map(r => ({ r, q: at(r, T0) })).filter(o => o.q);
-  chartIn(root, '.lh2', { x: 'מספר אטומים N', y: 'Δe / J', xlog: true, yr: [0, 0.45], title: `החום הכמוס ב-T=${T0} מול גודל הסריג` },
-    [{ name: 'נמדד (Cu₃Au)', x: sel.map(o => o.r.N), y: sel.map(o => o.q.dE), err: sel.map(o => o.q.dE_err), color: c2, points: true },
-     { name: 'מעבר רציף: שואף לאפס', x: [1500, 30000], y: [0.2, 0.02], color: cm, dash: [6, 4] }], { legend: 'bl' });
+  const T0 = 1.81, sel = F.map(r => ({ r, q: at(r, T0) })).filter(o => o.q);
+  const X = (R().stats || {}).latent, fit = X && X.fits.find(f => Math.abs(f.T - T0) < 1e-6);
+  const inv = sel.map(o => 1e4 / o.r.N);           // 1/N in units of 1e-4
+  const ser = [{ name: 'נמדד (Cu₃Au)', x: inv, y: sel.map(o => o.q.dE), err: sel.map(o => o.q.dE_err), color: c2, points: true, line: false, band: false }];
+  if (fit) {
+    const xs = [0, Math.max(...inv) * 1.08];
+    ser.push({ name: `התאמה a + b/N`, x: xs, y: xs.map(x => fit.a + fit.b * x / 1e4), color: c2, width: 1.5, dash: [5, 3] },
+             { name: `סריג אינסופי: ${fit.a.toFixed(3)} ± ${fit.a_err.toFixed(3)}`, x: [0], y: [fit.a], err: [fit.a_err], color: c0, points: true, line: false, band: false });
+  }
+  ser.push({ name: 'מעבר רציף: שואף לאפס', x: [0, Math.max(...inv) * 1.08], y: [0, 0.3], color: cm, dash: [2, 4] });
+  chartIn(root, '.lh2', { x: '1/N  (×10⁻⁴)', y: 'Δe / J', xr: [-0.15, Math.max(...inv) * 1.12], yr: [0, 0.45], title: `החום הכמוס ב-T=${T0} מול 1/N: אקסטרפולציה לסריג אינסופי` },
+    ser, { legend: 'bl' });
   if (sel.length) {
     const v = sel.map(o => o.q.dE), last = v[v.length - 1], S = last / 1.81;
     root.querySelector('.lhtext').innerHTML = `<b>התוצאה:</b> החום הכמוס לכל אתר הוא ${v.map(x => x.toFixed(3)).join(' → ')} J כשהסריג גדל מ-${sel[0].r.N} ל-${sel[sel.length - 1].r.N} אטומים: <b>לא קטן לאפס</b>. זה מעבר מסדר ראשון אמיתי, ולא אשליה של סריג קטן.
+${X ? `<br><b>אקסטרפולציה לסריג אינסופי</b> (התאמה <span class="ltr">Δe = a + b/N</span>, משוקללת לפי השגיאות): <span class="ltr">Δe(∞) = ${X.dE_inf.toFixed(3)} ± ${X.stat.toFixed(3)}</span> J לאתר (סטטיסטית), <span class="ltr">± ${X.sys.toFixed(3)}</span> לפי בחירת הטמפרטורה בטווח 1.80–1.82. הערך רחוק מאפס בעשרות סטיות תקן: <b>זו הוכחה כמותית למעבר מסדר ראשון</b>. בגלל שיש רק שלושה גדלים, ההתאמה בודקת מגמה ולא מוכיחה את צורת התיקון 1/N; ה-± כבר מוגדל לפי איכות ההתאמה.` : ''}
       <br>קפיצת האנטרופיה <span class="ltr">ΔS = Δe/T<sub>c</sub> ≈ ${S.toFixed(2)} k<sub>B</sub></span> לאטום, כשליש מאנטרופיית הערבוב (0.56) – אותה תוצאה כמו בעדות 4, ממדידה אחרת לגמרי.`;
     const kj = last * 663 / 1.81 * 8.314462618 / 1000;   // Δe [J per atom] × (k_B·663 K / 1.81) × N_A
     root.querySelector('.lhK').innerHTML = `<span class="ltr">≈ ${kj.toFixed(1)} kJ/mol</span> (כ-<span class="ltr">${(4 * kj).toFixed(1)} kJ</span> למול Cu₃Au)`;
@@ -100,6 +150,58 @@ function expSetup(root) {
   root.querySelector('.extab').innerHTML =
     `<tr><td>β/ν</td><td class="num">${F.beta_nu.toFixed(3)} ± ${F.beta_nu_err.toFixed(3)}</td><td class="num">0.518</td><td class="num">1</td></tr>
      <tr><td>γ/ν</td><td class="num">${F.gamma_nu.toFixed(3)} ± ${F.gamma_nu_err.toFixed(3)}</td><td class="num">1.964</td><td class="num">2</td></tr>`;
+  const Sx = (R().stats || {}).exponents;
+  if (Sx) {
+    root.querySelector('.exsens').innerHTML = Sx.fits.map(f => `<tr><td>${f.name} <span class="ltr">(L = ${f.Ls.join(', ')})</span></td>
+      <td class="num">${f.beta_nu.toFixed(3)} ± ${f.beta_nu_err.toFixed(3)}</td><td class="num">${f.gamma_nu.toFixed(3)} ± ${f.gamma_nu_err.toFixed(3)}</td></tr>`).join('')
+      + `<tr><td>איזינג 3D / שדה ממוצע</td><td class="num">0.518 / 1</td><td class="num">1.964 / 2</td></tr>`;
+    const a = Sx.fits[1];
+    root.querySelector('.exsenstext').innerHTML = `<b>מה רואים:</b> בכל הבחירות β/ν נשאר קרוב ל-0.52 ורחוק מ-1, כך שהמסקנה "איזינג 3D ולא שדה ממוצע" <b>לא תלויה</b> בבחירת הגדלים. בלי הסריג הקטן, הערך המרכזי (${a.beta_nu.toFixed(3)}) קרוב עוד יותר לאיזינג 3D, כצפוי כשמסירים את הסריג שבו התיקונים הכי גדולים, אבל השגיאה גדלה פי כמה, כי נשארו רק שלוש נקודות. כדי לצמצם אותה צריך סריגים גדולים יותר (L = 24, 32).`;
+  }
+}
+// chapter 10: live "why statistics" experiment (independent repeats + block averaging, square 24x24)
+function statPanel(root) {
+  const btn = root.querySelector('.bstat'); if (!btn) return;
+  const [c0, c1, c2, , cm] = PAL(), TC = 2.2692, FR = [0.8, 1, 1.3], cols = [c1, c2, c0], REP = 8;
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
+  const blocks = x => { const out = []; for (let b = 1; b <= x.length / 16; b *= 2) { const n = Math.floor(x.length / b), m = [];
+      for (let k = 0; k < n; k++) m.push(mean(x.slice(k * b, (k + 1) * b))); out.push([b, sd(m) / Math.sqrt(n)]); } return out; };
+  const O1 = { x: 'T / Tc', y: 'ψ', xr: [0.7, 1.4], yr: [0, 1.02], title: '8 ריצות בלתי תלויות בכל טמפרטורה' },
+        O2 = { x: 'אורך בלוק (צעדי MC)', y: 'שגיאת התקן של ⟨ψ⟩', xlog: true, xr: [1, 1024], yr: [0, 0.03], title: 'שיטת הבלוקים: השגיאה גדלה עד מישור' };
+  // empty state: axes and the Tc marker, before the first run
+  chartIn(root, '.st1', O1, [{ name: '', x: [0.7, 1.4], y: [NaN, NaN], color: cm }], { vlines: [{ x: 1, label: 'Tc' }], legend: 'none' });
+  chartIn(root, '.st2', O2, [{ name: '', x: [1, 1024], y: [NaN, NaN], color: cm }], { legend: 'none' });
+  btn.onclick = () => {
+    btn.disabled = true; const msg = root.querySelector('.statmsg'); msg.textContent = 'מריץ…';
+    const jobs = []; FR.forEach((f, i) => { for (let r = 0; r < REP; r++) jobs.push({ i, r, n: 200, every: 2 }); jobs.push({ i, r: -1, n: 16384, every: 1 }); });
+    const res = FR.map(() => ({ reps: [], long: null })); let k = 0, eng;
+    const gone = () => !btn.isConnected;          // the reader left the chapter: stop the experiment
+    const next = () => {
+      if (gone()) { eng.w.terminate(); return; }
+      if (k >= jobs.length) { eng.w.terminate(); btn.disabled = false; msg.textContent = ''; show(); return; }
+      const j = jobs[k]; msg.textContent = `מריץ… ${Math.round(100 * k / jobs.length)}%`;
+      eng.init({ lattice: 'square', L: 24, xA: 0.5, T: FR[j.i] * TC, init: 'ordered', seed: (Math.random() * 2 ** 31) | 0 });
+      eng.send('series', { tag: k, neq: 300, n: j.n, every: j.every });
+    };
+    eng = new Engine(m => { if (m.type !== 'series' || m.tag !== k) return; const j = jobs[k];
+      if (j.r >= 0) res[j.i].reps.push(mean(m.psi)); else res[j.i].long = m.psi; k++; next(); });
+    next();
+    function show() {
+      const pts = [], px = [], ms = [], es = [];
+      res.forEach((r, i) => { r.reps.forEach((v, q) => { px.push(FR[i] + (q - (REP - 1) / 2) * 0.008); pts.push(v); }); ms.push(mean(r.reps)); es.push(sd(r.reps) / Math.sqrt(REP)); });
+      chartIn(root, '.st1', O1,
+        [{ name: 'ריצה בודדת', x: px, y: pts, color: cm, points: true, line: false },
+         { name: 'ממוצע ± שגיאת תקן', x: FR, y: ms, err: es, color: c2, points: true, line: false, band: false }], { vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
+      const bl = res.map(r => blocks(r.long)), plat = bl.map(b => (b[b.length - 1][1] + b[b.length - 2][1]) / 2);
+      chartIn(root, '.st2', { ...O2, yr: undefined },
+        bl.map((b, i) => ({ name: `T = ${FR[i]}·Tc`, x: b.map(p => p[0]), y: b.map(p => p[1]), color: cols[i], points: true })), { legend: 'tl' });
+      const rising = (b => b[b.length - 1][1] > 1.1 * b[b.length - 2][1])(bl[1]), ratio = bl.map((b, i) => plat[i] / b[0][1]), spread = res.map(r => sd(r.reps)), lo = Math.min(...ratio), hi = Math.max(...ratio);
+      const f = v => `<span class="ltr">${v.toFixed(4)}</span>`;
+      root.querySelector('.sttext').innerHTML = `<b>מה יצא בהרצה הזו:</b> הפיזור בין 8 הריצות ב-T<sub>c</sub> הוא <span class="ltr">${spread[1].toFixed(3)}</span>, לעומת <span class="ltr">${spread[0].toFixed(3)}</span> מתחת ו-<span class="ltr">${spread[2].toFixed(3)}</span> מעל. גם השגיאה האמיתית של ריצה ארוכה אחת (המישור בגרף הימני) הכי גדולה ב-T<sub>c</sub>: ${f(plat[1])}, לעומת ${f(plat[0])} מתחת ו-${f(plat[2])} מעל.${rising ? ' ב-T<sub>c</sub> העקומה עדיין עולה בבלוק הארוך ביותר, כלומר הריצה קצרה מכדי להגיע למישור, והשגיאה האמיתית שם גדולה אפילו מזה.' : ''}
+        <br><b>שתי מסקנות:</b> (1) בכל הטמפרטורות הנוסחה הנאיבית <span class="ltr">σ/√n</span> מקטינה את השגיאה פי <span class="ltr">${lo.toFixed(0)}–${hi.toFixed(0)}</span>, כי דגימות עוקבות קשורות זו לזו. (2) ב-T<sub>c</sub> מצטרפות לזה תנודות גדולות, ולכן שם צריך הכי הרבה דגימות. בגלל זה במחקר על ה-GPU הרצנו 256–512 רפליקות בלתי תלויות, ושגיאות התקן חושבו מהפיזור <b>בין</b> הרפליקות. כל הרצה של הכפתור נותנת מספרים מעט שונים, וזה בדיוק העניין.`;
+    }
+  };
 }
 // least-squares slope of y on x
 function slope(x, y) { const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
@@ -823,6 +925,13 @@ const CHAPTERS = [
     <li><b>במעבר רציף אין מחסום</b>, ולכן שני הענפים כמעט מתלכדים. פער קטן שנשאר נובע רק מכך שהמערכת לא מספיקה להתעדכן (האטה קריטית ליד T<sub>c</sub>), והוא קטן כשמאטים את הקצב.</li>
   </ol>
   <b>מה רוחב הלולאה אומר:</b> הוא תלוי בקצב ובגודל הסריג. בקצב איטי יותר או בסריג גדול יותר עם יותר מקומות לגרעין הוא קטן, אבל במעבר חד הוא לא נעלם בזמן סופי. ה-T<sub>c</sub> האמיתי נמצא <b>בין</b> שני הענפים. בסגסוגות אמיתיות קצב הניקלואציה תלוי גם בחללים ובמאמצים אלסטיים, שאינם במודל.</div>
+  <h2>האם הלולאה אמיתית? 256 רפליקות, כמה קצבים וגדלים <span class="pill data">GPU</span></h2>
+  <p>הלולאה החיה היא <b>ריצה אחת</b>, והרוחב שלה משתנה מהרצה להרצה. כדי לדעת מה אמיתי, הרצנו את אותו ניסוי על ה-GPU עם 256 רפליקות בלתי תלויות, בכמה קצבים ובשני גדלי סריג. הקצב נמדד בצעדי מונטה קרלו לכל <span class="ltr">0.01·T<sub>c</sub></span>: מספר גדול יותר = חימום וקירור איטיים יותר. ממצעים את האנרגיה על כל הרפליקות, ומוצאים את הטמפרטורה שבה הממוצע עובר את האמצע בין הערך המסודר לערך המופרע, בחימום ובקירור. רוחב הלולאה הוא ההפרש. האנרגיה טובה כאן יותר מ-ψ: בקירור של Cu₃Au נוצרים כמה תחומים שמבטלים זה את זה ב-ψ, אבל האנרגיה של כל תחום כבר מסודרת.</p>
+  <div class="charts"><div class="chartbox tall"><canvas class="hy1"></canvas></div><div class="chartbox tall"><canvas class="hy2"></canvas></div></div>
+  <div style="overflow-x:auto"><table class="t hyt"><tr><th>מערכת</th><th>סריג</th><th>קצב</th><th>חימום: T/T<sub>c</sub></th><th>קירור: T/T<sub>c</sub></th><th>רוחב הלולאה</th><th>חזרו לסדר</th></tr><tbody class="hytab"></tbody></table></div>
+  <p class="cap">בפליז האנרגיה משתנה בהדרגה ולא בקפיצה, ולכן נקודת האמצע שלה נמצאת מעט מתחת ל-T<sub>c</sub> (כ-0.95). זה לא משנה את המדידה: מה שחשוב הוא ההפרש בין ענף החימום לענף הקירור. ± = שגיאת תקן מ-bootstrap: בוחרים 300 פעמים 256 רפליקות עם החזרה ומחשבים מחדש. "חזרו לסדר" = כמה רפליקות מתוך 256 חזרו לאנרגיה של הפאזה המסודרת עד 0.8·T<sub>c</sub>. כשחלק מהרפליקות לא חזרו, הקירור הממוצע נראה מוקדם מדי, ולכן הרוחב האמיתי <b>גדול</b> מהמוצג. אם פחות ממחצית חזרו, הממוצע לא עובר את האמצע ומוצג "לא חזר".</p>
+  <details class="deep"><summary>למה ממוצע ולא רפליקה בודדת?</summary><div><p>ניסינו קודם למדוד את הרוחב בכל רפליקה לבד ולמצע. ליד T<sub>c</sub> האנרגיה של רפליקה בודדת מתנודדת סביב האמצע, ולכן "החצייה הראשונה" קורית מוקדם מדי בשני הכיוונים. בפליז זה נתן רוחב <b>שלילי</b> קטן (<span class="ltr">−0.004·T<sub>c</sub></span>), שאין לו משמעות פיזיקלית. זו הטיה של השיטה, לא של הפיזיקה. המעבר לחצייה של העקומה הממוצעת מבטל את התנודות לפני שמחפשים את החצייה.</p></div></details>
+  <div class="callout hytext">נתוני ה-GPU עדיין לא נטענו.</div>
   <div class="labslot"></div>
   <details class="deep"><summary>להעמקה: הסיווג התרמודינמי (אהרנפסט)</summary><div>
     <p>במעבר מסדר ראשון <b>הנגזרות הראשונות</b> של האנרגיה החופשית (E, S, ψ) קופצות. במעבר רציף הן רציפות, אבל <b>הנגזרות השניות</b> (חום סגולי C = ∂E/∂T, סוספטיביליות χ) מתבדרות.
@@ -832,7 +941,7 @@ const CHAPTERS = [
   setup(root, lab) {
     heroSetup(root, lab);
     latentSetup(root);
-    loopSetup(root, lab);
+    loopSetup(root, lab); hystStats(root);
     const D = R(), [c0, c1, c2, c3, cm] = PAL();
     const TcB = 6.3544, TcF = 1.81;
     // evidence 1
@@ -911,6 +1020,10 @@ const CHAPTERS = [
   <p>ממש ב-T<sub>c</sub> הסדר והסוספטיביליות תלויים בגודל הסריג כחוק חזקה: <span class="ltr">ψ ∝ L<sup>−β/ν</sup></span>, <span class="ltr">χ ∝ L<sup>γ/ν</sup></span>. בגרף לוגריתמי אלה קווים ישרים, <b>והשיפוע הוא המעריך</b>. מדדנו ארבעה גדלים, עד 16,000 אטומים.</p>
   <div class="charts"><div class="chartbox tall"><canvas class="ex1"></canvas></div><div class="chartbox tall"><canvas class="ex2"></canvas></div></div>
   <table class="t"><tr><th>מעריך</th><th>נמדד (GPU)</th><th>איזינג 3D</th><th>שדה ממוצע</th></tr><tbody class="extab"></tbody></table>
+  <details class="deep"><summary>בדיקת רגישות: מה קורה כשמשנים את הגדלים שנכנסים להתאמה?</summary><div>
+    <p>מעריך שנמדד מחוק חזקה תלוי בגדלים שבחרנו: בסריג קטן יש תיקונים שלא נכללים בחוק החזקה הפשוט. לכן חזרנו על ההתאמה בלי הסריג הקטן ביותר, ובלי הגדול ביותר.</p>
+    <table class="t"><tr><th>גדלים בהתאמה</th><th>β/ν</th><th>γ/ν</th></tr><tbody class="exsens"></tbody></table>
+    <p class="exsenstext"></p></div></details>
   <p class="cap">± = סטיית תקן אחת, מ-jackknife (מחיקת גודל סריג אחד בכל פעם). ההתאמה היא חוק חזקה טהור, בלי תיקוני סקיילינג, ולכן יש גם שגיאה שיטתית קטנה שלא כלולה במספר.</p>
   <div class="callout good"><b>התוצאה:</b> שני המעריכים מתאימים לאיזינג התלת-ממדי בתוך פס השגיאה. השדה הממוצע נפסל דרך β/ν: הוא מנבא 1, כמעט כפול.
     <br><b>חשיבה ביקורתית:</b> ב-γ/ν שתי התאוריות קרובות (1.964 מול 2), וההבדל קטן מפס השגיאה שלנו – כלומר γ/ν לבדו <b>לא מכריע</b>, ו-β/ν כן. שגיאה: jackknife על הגדלים; תיקונים של סריג קטן יכולים להזיז את התוצאה מעט.</div>
@@ -1156,11 +1269,18 @@ const CHAPTERS = [
     <tr><td>גודל סופי</td><td>3 גדלי סריג לכל מערכת, חיתוך בינדר</td><td>בסריג סופי אין מעבר חד; מחלצים את הגבול האינסופי</td></tr>
     <tr><td>היסטוגרמות</td><td>שומרים את כל הדגימות, לא רק ממוצע</td><td>זיהוי סוג המעבר</td></tr>
     <tr><td>אקראיות</td><td>מחולל נפרד לכל רפליקה (xorshift64*, splitmix64 seed); בדפדפן xoshiro128**</td><td>רפליקות בלתי תלויות, שחזוריות</td></tr></table>
+  <h3>נסו בעצמכם: למה צריך הרבה דגימות, ובמיוחד ליד T<sub>c</sub> <span class="pill livep">חי</span></h3>
+  <p>הכפתור מריץ בדפדפן סריג ריבועי 24×24 בשלוש טמפרטורות: הרחק מתחת ל-T<sub>c</sub>, ב-T<sub>c</sub>, והרחק מעליה. בכל טמפרטורה יש 8 ריצות בלתי תלויות (כל אחת עם זרע אקראי אחר), ועוד ריצה ארוכה אחת (16,384 צעדים) לחישוב השגיאה בשיטת הבלוקים.</p>
+  <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><button class="btn bstat">הרץ את הניסוי (כמה שניות)</button> <span class="cap statmsg"></span></div>
+  <div class="charts"><div class="chartbox tall"><canvas class="st1"></canvas></div><div class="chartbox tall"><canvas class="st2"></canvas></div></div>
+  <div class="callout sttext">לחצו על הכפתור. שמאל: ψ של כל ריצה (נקודות) והממוצע עם שגיאת התקן. ימין: שגיאת התקן מריצה ארוכה אחת כפונקציה של אורך הבלוק. הנקודה השמאלית היא השגיאה ה"נאיבית", שמתעלמת מהקשר בין דגימות עוקבות.</div>
+  <details class="deep"><summary>להעמקה: שיטת הבלוקים</summary><div>
+    <p>דגימות עוקבות באותה ריצה קשורות זו לזו, כי כל צעד משנה רק חלק מהאטומים. לכן הנוסחה <span class="ltr">σ/√n</span> מקטינה את השגיאה. בשיטת הבלוקים מחלקים את הסדרה לבלוקים באורך b, מחשבים ממוצע לכל בלוק, ואת השגיאה מהפיזור בין ממוצעי הבלוקים. כשהבלוק ארוך מזמן האוטוקורלציה τ, הממוצעים כמעט בלתי תלויים, והשגיאה מגיעה ל"מישור": זו השגיאה האמיתית. היחס בין המישור לשגיאה הנאיבית הוא בערך <span class="ltr">√(2τ)</span>, והשגיאה עצמה בערך <span class="ltr">σ·√(2τ/n)</span>. ליד T<sub>c</sub> גם σ (התנודות) וגם τ (האטה קריטית, פרק 5) גדולים, ולכן שם השגיאה הכי גדולה. בטמפרטורה נמוכה τ של ψ יכול להיות גדול גם הוא, כי בהחלפות אטומים הסדר משתנה רק דרך אירועים נדירים, אבל שם σ זעיר, והשגיאה המוחלטת קטנה.</p></div></details>
   <h2>3. אימות מול תוצאות ידועות</h2>
   <table class="t"><tr><th>בדיקה</th><th>סימולציה</th><th>ערך ידוע</th><th></th></tr>
     <tr><td>ללא אינטראקציות (J=0): מגנטיזציה</td><td>tanh(h/T)</td><td>tanh(h/T)</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: ψ(T=2.0) (Onsager/Yang)</td><td class="num">0.911</td><td class="num">0.911</td><td class="ok">✓</td></tr>
-    <tr><td>2D ריבועי: חיתוך בינדר 48×96 (ריצה ארוכה, אחרי תיקון)</td><td class="num">2.263</td><td class="num">2.2692</td><td class="ok">✓</td></tr>
+    <tr><td>2D ריבועי: חיתוך בינדר 48×96 (ריצה ארוכה, אחרי תיקון)</td><td class="num sqbinder">2.263</td><td class="num">2.2692</td><td class="ok">✓</td></tr>
     <tr><td>2D ריבועי: אנרגיה (GPU, L=64)</td><td class="num">−1.7463</td><td class="num">−1.7456</td><td class="ok">✓</td></tr>
     <tr><td>3D קובי פשוט: T<sub>c</sub> מחיתוך בינדר (L=16×24)</td><td class="num">4.511</td><td class="num">4.5115</td><td class="ok">✓</td></tr>
     <tr><td>bcc (פליז β): T<sub>c</sub> מחיתוך בינדר</td><td class="num">6.354 ± 0.014</td><td class="num">6.3544</td><td class="ok">✓</td></tr>
@@ -1200,7 +1320,9 @@ const CHAPTERS = [
     <li>Baxter, Exactly Solved Models (1982) – מודל Potts.</li>
   </ul>`,
   setup(root) {
-    const D = R();
+    const D = R(), B = (D.stats || {}).binder_sq;
+    if (B) root.querySelector('.sqbinder').innerHTML = `<span class="ltr">${B.Tc.toFixed(3)} ± ${B.err.toFixed(3)}</span>`;
+    statPanel(root);
     if (D.square_long && D.square_long.heat && D.square_long.cool) {
       const h = D.square_long.heat, c = D.square_long.cool;
       const k = h.T.reduce((b, t, i) => Math.abs(t - 2.25) < Math.abs(h.T[b] - 2.25) ? i : b, 0);
@@ -1209,7 +1331,8 @@ const CHAPTERS = [
       if (s48) { const u = h.T.map(t => { const j = s48.T.findIndex(x => Math.abs(x - t) < 1e-6); return j < 0 ? NaN : s48.U[j]; }), d = u.map((x, i) => x - h.U[i]);
         for (let i = 0; i < d.length - 1; i++) if (d[i] * d[i + 1] < 0) { cr = h.T[i] + (h.T[i + 1] - h.T[i]) * d[i] / (d[i] - d[i + 1]); break; } }
       root.querySelector('.sqfix').innerHTML = `<b>תוצאה:</b> ב-T=${h.T[k].toFixed(3)} חימום ψ=${h.psi[k].toFixed(3)}, קירור ψ=${c.psi[k].toFixed(3)}, מדויק ${Theory.yang(h.T[k]).toFixed(3)}: חימום וקירור מסכימים, כלומר הגענו לשיווי משקל.` +
-        (isFinite(cr) ? ` חיתוך בינדר 48×96 אחרי התיקון: <b>${cr.toFixed(3)}</b> (מדויק 2.269; קודם 2.308). הפער שנשאר, כ-0.3%, בתוך רזולוציית רשת הטמפרטורות (0.025).` : '');
+        (isFinite(cr) ? (B ? ` חיתוך בינדר 48×96 אחרי התיקון: <b><span class="ltr">${B.Tc.toFixed(3)} ± ${B.err.toFixed(3)}</span></b> (bootstrap על הרפליקות, 400 דגימות חוזרות; רווח סמך 95%: <span class="ltr">${B.lo.toFixed(3)}–${B.hi.toFixed(3)}</span>). הערך המדויק 2.269 <b>בתוך</b> רווח הסמך, כלומר הפער שנשאר (קודם 2.308) הוא רעש סטטיסטי ולא שגיאה שיטתית.`
+          : ` חיתוך בינדר 48×96 אחרי התיקון: <b>${cr.toFixed(3)}</b> (מדויק 2.269; קודם 2.308).`) : '');
     } else {
       root.querySelector('.sqfix').innerHTML = 'עד שהריצה הארוכה תושלם, הכלי משתמש בהשוואות לאונסאגר רק בסריג 48×48, שמתאים לפתרון המדויק.';
     }

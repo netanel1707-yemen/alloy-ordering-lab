@@ -285,6 +285,12 @@ function ENGINE_WORKER() {
       case 'order': orderedConfig(); recompute(); history = []; histE = []; send(true); break;
       case 'history': postMessage({ type: 'history', history, histE }); break;
       case 'clearHist': history = []; histE = []; break;
+      case 'series': {        // independent measurement run: neq sweeps to settle, then n samples every `every` sweeps
+        const out = { type: 'series', tag: m.tag, psi: [], e: [] };
+        for (let k = 0; k < m.neq; k++) sweep();
+        for (let k = 0; k < m.n; k++) { for (let j = 0; j < m.every; j++) sweep(); const o = observables(); out.psi.push(o.psi); out.e.push(o.e); }
+        postMessage(out); break;
+      }
       case 'scan':
         scan = { Ts: m.Ts, i: 0, neq: m.neq, nmeas: m.nmeas, phase: 'eq', k: 0, out: [] };
         T = m.Ts[0]; ramp = 0;
