@@ -153,6 +153,22 @@
       lab.clickSeg('color', 'species');
       if (lab.r3.hide === 2) log(where, '"without solid solution" stayed on after leaving the phase view');
       lab.pause(); }
+    // model controls: chain, phase separation, open system with a field, layers, and a plain scenario resets them
+    where = 'model'; location.hash = 'tune'; await wait(1800);
+    { const lab = window.__lab, go = async p => { lab.mount(document.querySelector('#main .labslot'), { reload: true, autorun: true, ...p }); await wait(1600); return lab.st || {}; };
+      let st = await go({ lattice: 'chain', L: 256, xA: 0.5, Tr: 0.5 });
+      if (!lab.r2.rows || lab.r2.rows.length < 2) log(where, 'chain: space-time picture not drawn');
+      st = await go({ lattice: 'square', L: 32, xA: 0.5, J1: -1, Tr: 0.5, init: 'random' });
+      if (!(st.psi >= 0 && st.psi <= 1)) log(where, 'separation: psi out of range ' + st.psi);
+      if (!/הפרדה/.test(lab.q('.lpsi').textContent)) log(where, 'separation: order label not switched');
+      if (Math.abs(st.x - 0.5) > 1e-9) log(where, 'closed system changed its composition: x=' + st.x);
+      st = await go({ lattice: 'square', L: 32, xA: 0.5, J1: -1, dyn: 'flip', h: 1, Tr: 0.7 });
+      if (!(st.x > 0.9)) log(where, 'open system with h=1 did not turn A-rich: x=' + st.x);
+      st = await go({ lattice: 'layered', L: 8, xA: 0.5, J2: 0.1, Tr: 0.8 });
+      if (!lab.info || lab.info.N !== 512 || Math.abs(lab.tc() - 2.7) > 0.01) log(where, 'layered lattice: wrong size or Tc scale');
+      st = await go({ lattice: 'square', L: 32, xA: 0.5, Tr: 0.8 });
+      if (lab.p.J1 !== 1 || lab.p.dyn !== 'exchange' || lab.p.h !== 0) log(where, 'plain scenario kept the old model settings');
+      lab.pause(); }
     where = 'end';
     if (window.__lab) window.__lab.pause();
     location.hash = CHAPTERS[0].id;

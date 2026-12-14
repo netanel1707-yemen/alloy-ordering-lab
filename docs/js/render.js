@@ -29,9 +29,27 @@ function siteColor(mode, sp, sub, minoritySign, ph) {
 
 class Render2D {
   constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d'); this.mode = 'species'; }
-  setLattice(info) { this.info = info; this.L = info.L; }
+  setLattice(info) { this.info = info; this.L = info.L; this.rows = []; this.lastSpins = null; }
+  // 1D chain: a space-time picture. Each new state of the chain is one row; time runs downwards.
+  drawChain(spins, phase) {
+    if (spins !== this.lastSpins) { this.rows.push({ s: spins, ph: phase }); this.lastSpins = spins; if (this.rows.length > 240) this.rows.shift(); }
+    const cv = this.cv, g = this.g, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const L = this.L, R = 240, top = 22, cw = W / L, rh = (H - top) / R, minority = this.info.xA <= 0.5 ? 1 : -1;
+    const mode = this.mode === 'spin' || this.mode === 'gas' ? 'species' : this.mode;
+    this.rows.forEach((row, r) => {
+      const y = top + r * rh;
+      for (let i = 0; i < L; i++) { const c = siteColor(mode, row.s[i], i % 2, minority, row.ph && row.ph[i]); if (!c) continue;
+        g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect(i * cw, y, Math.ceil(cw), Math.ceil(rh)); }
+    });
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#666';
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText('השרשרת (כל האטומים בשורה) · הזמן יורד למטה ↓', W / 2, 15);
+  }
   draw(spins, phase) {
     if (!this.info || !spins) return;
+    if (this.info.dim === 1) return this.drawChain(spins, phase);
     if (this.mode === 'phase' && !phase) return;
     const cv = this.cv, g = this.g, dpr = window.devicePixelRatio || 1;
     const W = cv.clientWidth, H = cv.clientHeight;

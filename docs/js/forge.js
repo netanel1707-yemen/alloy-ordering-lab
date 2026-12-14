@@ -49,8 +49,7 @@
     if (skin !== 'forge') return;
     const k = main.querySelector('.kicker');
     if (k) k.textContent = k.textContent.replace(/^פרק/, 'שלב');
-    const tq = main.querySelector('.tq span');
-    if (tq) tq.textContent = 'המשימה';
+    main.querySelectorAll('.tq span').forEach(t => { t.textContent = 'המשימה'; });
     if (id === 'intro') { const lead = main.querySelector('.lead'); if (lead) lead.insertAdjacentHTML('afterend', LETTER); }
   });
 

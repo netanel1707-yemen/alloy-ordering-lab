@@ -6,7 +6,6 @@ const R = () => window.RESEARCH || {};
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 // chart series: three hues validated together (dataviz validator, all pairs, each look); green is kept for the live "you are here" marker
 const PAL = () => [css('--s1'), css('--s3'), css('--s2'), css('--good'), css('--muted')];
-
 function chartIn(root, sel, opt, series, extra) {
   const cv = root.querySelector(sel); if (!cv) return;
   const c = new Chart(cv, opt); c.set(series, extra); cv.__chart = c; return c;
@@ -48,7 +47,7 @@ function loopSetup(root, lab) {
   };
   root.querySelectorAll('.bloop').forEach(b => b.onclick = () => {
     const k = b.dataset.loop, P = LOOP_PRESET[k]; cur = k;
-    lab.mount(root.querySelector('.labslot'), { lattice: P.lattice, L: P.L, xA: P.xA, Tr: 0.8, init: 'ordered', reload: true, color: 'phase', tab: 'time', autorun: true,
+    lab.mount(labSlot(), { lattice: P.lattice, L: P.L, xA: P.xA, Tr: 0.8, init: 'ordered', reload: true, color: 'phase', tab: 'time', autorun: true,
       task: 'הלולאה רצה: קודם חימום איטי, אחר כך קירור באותו קצב. צפו בגרעינים הצבעוניים שמופיעים בקירור בתוך התמיסה המוצקה.' });
     setTimeout(() => { lab.loop(); root.querySelector('.looptext').textContent = 'הלולאה רצה…'; }, 300);
     lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -561,7 +560,10 @@ function landscapeSetup(root) {
   pick(sys);
 }
 
-const CHAPTERS = [
+// the single simulation window of the page that is on screen
+function labSlot() { return document.querySelector('#main .labslot'); }
+
+const SECTIONS = [
 // ============================================================================ 0
 { id: 'intro', tq: 'מה זה מעבר פאזה, ואיך רואים אותו?', group: 'פתיחה', title: 'מעבר הפאזה במבט אחד',
   preset: { lattice: 'square', L: 96, xA: 0.5, Tr: 0.85, init: 'ordered', color: 'phase', tab: 'time', autorun: true, band: true, task: "גררו את הטמפרטורה לאט לכיוון T<sub>c</sub>: איים אפורים של אי-סדר מופיעים בתוך הסדר, גדלים, ומעל T<sub>c</sub> משתלטים. כתום וצהוב הם שני סידורי השחמט האפשריים." },
@@ -717,7 +719,7 @@ const CHAPTERS = [
     root.querySelector('.bJ0').onclick = () => {
       ['.vAA', '.vBB', '.vAB'].forEach(q => root.querySelector(q).value = -1); upd();
       root.querySelector('.bapplyJ').click();
-      root.querySelector('.labslot').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      labSlot().scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     };
     root.querySelector('.bapplyJ').onclick = () => {
       // keep T fixed in units of |J| so the comparison is fair
@@ -852,7 +854,7 @@ const CHAPTERS = [
         const r = cv.getBoundingClientRect(), x = ch.xAt(e.clientX - r.left), T = ch.yAt(e.clientY - r.top);
         if (x == null || T == null || T <= 0) return;
         const xA = Math.min(0.5, Math.max(0.1, Math.round(x * 20) / 20));
-        lab.mount(root.querySelector('.labslot'), { lattice, L, xA, J1: 1, J2: 0, T, init: 'random', color: 'domain', tab: 'time', reload: true, autorun: true,
+        lab.mount(labSlot(), { lattice, L, xA, J1: 1, J2: 0, T, init: 'random', color: 'domain', tab: 'time', reload: true, autorun: true,
           task: `${lattice === 'fcc' ? 'fcc' : 'bcc'}, x = ${xA}, T = ${T.toFixed(2)} J. מתחת לכיפה הסדר יופיע (תחומים בצבע אחיד), מעליה לא.` });
         lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       });
@@ -1054,6 +1056,104 @@ const CHAPTERS = [
       return `<tr><td>L=${a.L} × L=${b.L}</td><td class="num">${x.toFixed(4)}</td><td class="num">6.3544</td></tr>`; }).join('');
   } },
 
+
+// ============================================================================ tune: change the model in the same window
+{ id: 'tune', tq: 'מה קורה למעבר כשמשנים את המודל עצמו: את סימן הקשר, את השדה החיצוני ואת הממד?', title: 'שלושה כפתורים במודל',
+  preset: { lattice: 'square', L: 64, xA: 0.5, J1: -1, Tr: 0.7, init: 'random', color: 'species', tab: 'time', autorun: true, adv: true,
+    task: 'A–A נמשכים: האטומים נפרדים לאזור נחושת ולאזור אבץ, במקום לוח שחמט. נסו את הכפתורים מתחת לסימולציה.' },
+  html: () => `
+  <h1>שלושה כפתורים במודל: הקשר, השדה והממד</h1>
+  <p class="lead">עד כאן שינינו רק את הטמפרטורה. כאן משנים את <b>המודל עצמו</b>, באותו חלון סימולציה, ורואים מה קורה למעבר. כל כפתור טוען את הדוגמה לחלון; את אותם פרמטרים אפשר לשנות ידנית ב"הגדרות מתקדמות".</p>
+  <div class="labslot"></div>
+
+  <h2>1. הסימן של J: סידור או הפרדת פאזות</h2>
+  <div class="scen">
+    <button class="btn showme" data-preset='{"lattice":"square","L":64,"xA":0.5,"J1":1,"Tr":0.7,"init":"random","color":"domain","tab":"time","autorun":true,"task":"A–B נמשכים: נוצר לוח שחמט, ותחומים בשני צבעים מתאחדים."}'>J &gt; 0: ‏A–B נמשכים (סידור)</button>
+    <button class="btn showme" data-preset='{"lattice":"square","L":64,"xA":0.5,"J1":-1,"Tr":0.7,"init":"random","color":"species","tab":"time","autorun":true,"task":"A–A נמשכים: שני אזורים, אחד עשיר בנחושת ואחד עשיר באבץ."}'>J &lt; 0: ‏A–A נמשכים (הפרדה)</button>
+    <button class="btn showme" data-preset='{"lattice":"square","L":64,"xA":0.3,"J1":-1,"Tr":0.6,"init":"random","color":"species","tab":"time","autorun":true,"task":"הרכב 0.3: טיפות עשירות ב-A בתוך מטריצה עשירה ב-B, שגדלות לאט."}'>J &lt; 0, הרכב 0.3 (טיפות)</button>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">מה משתנה</h3>
+      <p><b>J &gt; 0</b>: לכל אטום עדיף שכן מהסוג השני, ולכן נוצר <b>סדר</b> (פליז β, Cu₃Au). פרמטר הסדר הוא ההבדל בין שני תת-הסריגים.</p>
+      <p><b>J &lt; 0</b>: לכל אטום עדיף שכן מאותו סוג, ולכן הסגסוגת <b>נפרדת לשתי פאזות</b> בהרכבים שונים: "פער מסיסות", כמו ב-Au–Ni. פרמטר הסדר הוא ההבדל בהרכב בין שני האזורים.</p></div>
+    <div class="card"><h3 style="margin-top:0">מה נשאר אותו דבר</h3>
+      <p>בסריג ריבועי (ובכל סריג שבנוי משני תת-סריגים) אפשר להפוך את סימן J פשוט "בשמות": מחליפים A↔B בכל אתר של תת-סריג אחד. לכן <b>T<sub>c</sub> והמעריכים זהים</b> (2.269 בסריג ריבועי, בהרכב ½), והעקומה במפת המעבר היא שוב העקומה של יאנג.</p>
+      <p>מה שכן שונה הוא <b>הקינטיקה</b>: בהפרדה ההרכב של כל אזור חייב לזרום בדיפוזיה, והאזורים גדלים לאט (בערך כמו t<sup>1/3</sup>), לאט יותר מתחומי סידור (t<sup>1/2</sup>).</p></div>
+  </div>
+
+  <h2>2. שדה חיצוני: מה "השדה" של סגסוגת?</h2>
+  <p>במגנט, השדה המגנטי h מעדיף כיוון אחד של הספינים. בסגסוגת האנלוג המדויק הוא <b>ההפרש בפוטנציאל הכימי</b> <span class="ltr">h = (μ<sub>A</sub> − μ<sub>B</sub>)/2</span>: הסגסוגת במגע עם מאגר שממנו אטום יכול להפוך מ-A ל-B ובחזרה, וההרכב כבר לא קבוע. ההמילטוניאן מקבל את האיבר <span class="ltr">−h Σσ<sub>i</sub></span>, בדיוק כמו במגנט.</p>
+  <div class="scen">
+    <button class="btn showme" data-preset='{"lattice":"square","L":48,"xA":0.5,"J1":-1,"dyn":"flip","h":0,"Tr":0.7,"init":"random","color":"species","tab":"time","autorun":true,"task":"h = 0: כל הדגימה בוחרת לבד להיות עשירה ב-A או ב-B (שבירת סימטריה ספונטנית). עקבו אחרי x_A בגרף."}'>h = 0: בחירה ספונטנית</button>
+    <button class="btn showme" data-preset='{"lattice":"square","L":48,"xA":0.5,"J1":-1,"dyn":"flip","h":0.15,"Tr":0.7,"init":"random","color":"species","tab":"time","autorun":true,"task":"h קטן וחיובי: השדה בוחר את הצד, והדגימה הופכת עשירה ב-A."}'>h &gt; 0: השדה בוחר צד</button>
+  </div>
+  <div class="card"><h3 style="margin-top:0">לולאת היסטרזיס בשדה <span class="pill data">חי</span></h3>
+    <p>הכפתור מזיז את h לאט מ-1.5− ל-1.5+ ובחזרה, ומודד את ההרכב x<sub>A</sub>: זו בדיוק לולאת המגנוט <span class="ltr">M(H)</span> של מגנט. מתחת ל-T<sub>c</sub> הדגימה "זוכרת" את הצד שלה, ונוצרת לולאה. מעל T<sub>c</sub> אין לולאה.</p>
+    <div class="scen"><button class="btn primary bhloop" data-r="0.7">הריצו לולאה ב-0.7·T<sub>c</sub></button><button class="btn bhloop" data-r="1.3">הריצו לולאה ב-1.3·T<sub>c</sub></button></div>
+    <div class="charts"><div class="chartbox tall"><canvas class="hl"></canvas></div><p class="cap hltext">הלולאה תופיע כאן.</p></div></div>
+  <div class="callout warn"><b>ומה עם שדה מגנטי או חשמלי אמיתי?</b> נחושת, זהב ואבץ אינם מגנטיים, ולכן לשדה מגנטי אין כמעט השפעה על הסידור הכימי שלהם. שדה חשמלי נחסם בתוך מתכת (מיסוך) ולא מגיע לאטומים בפנים. מה שכן משפיע בסגסוגת אמיתית הוא <b>מאמץ ולחץ</b>, אבל הם משנים את גודל הסריג, וזה מחוץ למודל איזינג עם סריג קשיח. לכן ה"שדה" של המודל שלנו הוא הפוטנציאל הכימי.</div>
+
+  <h2>3. הממד: שרשרת, שכבות וגביש</h2>
+  <div class="scen">
+    <button class="btn showme" data-preset='{"lattice":"chain","L":256,"xA":0.5,"Tr":0.5,"init":"ordered","color":"species","tab":"time","autorun":true,"task":"שרשרת: כל שורה היא השרשרת ברגע אחד, והזמן יורד למטה. גבולות בין תחומים נודדים, והסדר לא שורד."}'>שרשרת (1D)</button>
+    <button class="btn showme" data-preset='{"lattice":"layered","L":16,"xA":0.5,"J2":0,"Tr":0.8,"init":"random","color":"domain","tab":"time","autorun":true,"task":"שכבות בלי קשר ביניהן: כל שכבה מסתדרת לבד, כמו דו-ממד."}'>שכבות נפרדות (J⊥ = 0)</button>
+    <button class="btn showme" data-preset='{"lattice":"layered","L":16,"xA":0.5,"J2":0.1,"Tr":0.8,"init":"random","color":"domain","tab":"time","autorun":true,"task":"קשר חלש בין שכבות: השכבות מתחילות להסכים זו עם זו."}'>קשר חלש (J⊥ = 0.1)</button>
+    <button class="btn showme" data-preset='{"lattice":"sc","L":16,"xA":0.5,"Tr":0.8,"init":"random","color":"domain","tab":"time","autorun":true,"task":"גביש קובי פשוט: הקשר זהה בכל הכיוונים."}'>גביש (J⊥ = J)</button>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">שרשרת: אין מעבר בכלל</h3>
+      <p>בשרשרת חד-ממדית גבול אחד בין תחומים עולה אנרגיה קבועה (2J), אבל יש N מקומות לשים אותו, כלומר רווח אנטרופיה <span class="ltr">ln N</span>. בכל T &gt; 0 האנטרופיה מנצחת, ולכן <b>אין סדר ארוך-טווח ואין T<sub>c</sub></b> (איזינג, 1925). החום הסגולי הוא גבעה חלקה, <span class="ltr">C = (J/T)² / cosh²(J/T)</span>, בלי שום שיא חד. נסו סריקה בלשונית "סריקת T".</p></div>
+    <div class="card"><h3 style="margin-top:0">שכבות: מדו-ממד לתלת-ממד</h3>
+      <p>בסריג השכבות J⊥ הוא הקשר בין שכבות סמוכות. מדדנו את שיא החום הסגולי (סריג 12, הערכה ולא T<sub>c</sub> מדויק):</p>
+      <table class="t"><tr><th>J⊥ / J</th><td>0</td><td>0.03</td><td>0.1</td><td>0.3</td><td>1</td></tr>
+        <tr><th>שיא C ב-T</th><td class="num">2.30</td><td class="num">2.40</td><td class="num">2.70</td><td class="num">3.10</td><td class="num">4.30</td></tr></table>
+      <p class="cap">הערכים המדויקים בשני הקצוות: 2.269 (דו-ממד) ו-4.511 (קובי פשוט). כבר קשר חלש מעלה את המעבר, והופך אותו לתלת-ממדי: ליד T<sub>c</sub> התנודות מתפשטות לאורך שכבות רבות.</p></div>
+  </div>
+  <div class="callout"><b>קשר ל-MXene:</b> חומרים שכבתיים כמו פאזות MAX ו-MXene הם בדיוק המקרה של "שכבות". למשל ב-Mo₂TiAlC₂ הסדר הכימי הוא בין שכבות (Ti בשכבה האמצעית). כשמפרידים את השכבות ל-MXene, הקשר ביניהן נחלש מאוד, ותנודות דו-ממדיות הופכות לחשובות יותר.</div>
+  ${modelBox(['הפרדת פאזות ופער מסיסות מאותו המילטוניאן (J < 0)', 'השדה h כפוטנציאל כימי: לולאת היסטרזיס כמו במגנט', 'אין מעבר בשרשרת; מעבר מדו-ממד לתלת-ממד בשכבות'],
+     ['שדה מגנטי, שדה חשמלי ומאמץ אמיתיים', 'הרכב שתלוי בקינטיקה של המאגר (כאן ההחלפה עם המאגר מיידית)', 'T<sub>c</sub> של השכבות הוא הערכה מסריג אחד'])}`,
+  setup(root, lab) {
+    const [c0, , c2, , cm] = PAL();
+    const ch = chartIn(root, '.hl', { x: 'h  (שדה = הפרש פוטנציאל כימי)', y: 'x_A  (הרכב)', yr: [0, 1], xr: [-1.6, 1.6], title: 'לולאת היסטרזיס בשדה' }, []);
+    let run = null;
+    const stop = () => { if (run) { clearInterval(run.timer); run = null; } };
+    this.leave = () => stop();
+    root.querySelectorAll('.bhloop').forEach(b => b.onclick = () => {
+      stop();
+      const r = +b.dataset.r, hs = [];
+      for (let k = 0; k <= 30; k++) hs.push(-1.5 + 3 * k / 30);
+      for (let k = 29; k >= 0; k--) hs.push(-1.5 + 3 * k / 30);
+      lab.mount(labSlot(), { lattice: 'square', L: 32, xA: 0.5, J1: -1, dyn: 'flip', h: -1.5, Tr: r, init: 'random', color: 'species', tab: 'time', reload: true, autorun: true,
+        task: `הלולאה רצה ב-${r}·Tc: השדה h עולה ואחר כך יורד. צפו מתי הדגימה "מתהפכת".` });
+      const pts = { up: [], dn: [] }; let i = 0, acc = [];
+      run = { timer: null };
+      lab.listen(m => { if (run && m.x !== undefined && m.running) acc.push(m.x); });
+      run.timer = setInterval(() => {
+        if (!labSlot() || !lab.el.isConnected) return stop();
+        if (acc.length >= 2) {      // average only the settled second half of the step
+          const h = hs[i], tail = acc.slice(acc.length >> 1), x = tail.reduce((a, v) => a + v, 0) / tail.length;
+          (i <= 30 ? pts.up : pts.dn).push([h, x]); acc = []; i++; }
+        if (i >= hs.length) { stop(); finish(r); }
+        else { lab.p.h = hs[i]; lab.engine.send('set', { h: hs[i] }); }
+        draw();
+      }, 400);
+      const draw = () => ch.set([
+        { name: 'h עולה', x: pts.up.map(p => p[0]), y: pts.up.map(p => p[1]), color: c0, points: true },
+        { name: 'h יורד', x: pts.dn.map(p => p[0]), y: pts.dn.map(p => p[1]), color: c2, points: true }], { legend: 'tl' });
+      const finish = r => {
+        // the field where x passes 1/2, interpolated between the two neighbouring steps
+        const cross = arr => { for (let k = 1; k < arr.length; k++) { const [h0, x0] = arr[k - 1], [h1, x1] = arr[k];
+          if ((x0 - 0.5) * (x1 - 0.5) <= 0 && x1 !== x0) return h0 + (h1 - h0) * (0.5 - x0) / (x1 - x0); } return null; };
+        const hu = cross(pts.up), hd = cross(pts.dn), w = hu !== null && hd !== null ? Math.abs(hu - hd) : null;
+        root.querySelector('.hltext').innerHTML = w === null ? 'הלולאה הסתיימה.'
+          : `ההרכב עבר את ½ ב-h ≈ ${hu.toFixed(2)} בעלייה וב-h ≈ ${hd.toFixed(2)} בירידה. ` + (r < 1
+            ? `<b>לולאה ברוחב ${w.toFixed(2)}</b>: מתחת ל-T<sub>c</sub> יש שתי פאזות יציבות (עשירה ב-A ועשירה ב-B), והמעבר מאחת לשנייה דורש גרעין, כמו בהיסטרזיס של Cu₃Au.`
+            : `<b>רוחב ${w.toFixed(2)}, כמעט אפס</b>: מעל T<sub>c</sub> יש פאזה אחת, וההרכב עוקב אחרי השדה בצורה חלקה. הרוחב הקטן שנשאר הוא פיגור של המדידה, כי השדה זז בקצב סופי.`);
+      };
+      root.querySelector('.hltext').textContent = 'הלולאה רצה…';
+    });
+  } },
+
 // ============================================================================ 6
 { id: 'landau', tq: 'למה מעבר אחד חד והשני רציף?', group: 'למה?', title: 'תורת לנדאו',
   preset: null,
@@ -1153,7 +1253,7 @@ const CHAPTERS = [
       square: { n: 2, z: 4, x: 0.5, Tc: 2.269, Tbw: 4, data: D.square, lab: { lattice: 'square', L: 48, xA: 0.5 }, exact: true,
         txt: 'דו-ממד: כאן יש פתרון מדויק (אונסאגר, כתום). השדה הממוצע מגזים ב-76% – ככל שהממד נמוך, התנודות חשובות יותר.' },
     };
-    const show = k => {
+    const show = (k, load = true) => {
       const s = SYS[k], Ts = [...Array(200).keys()].map(i => 0.3 * s.Tc + i / 199 * (1.15 * s.Tbw - 0.3 * s.Tc));
       const ser = [{ name: 'שדה ממוצע (BW)', x: Ts, y: Theory.bwCurve(Ts, s.n, s.z, s.x).map(b => b.psi), color: cm, dash: [6, 4], width: 2.2 }];
       if (s.exact) ser.push({ name: 'מדויק (אונסאגר)', x: Ts, y: Ts.map(Theory.yang), color: c2, width: 1.8 });
@@ -1168,11 +1268,11 @@ const CHAPTERS = [
       const key = root.querySelector('.mfkey');
       if (key) key.innerHTML = ser.filter(x => x.name).map(x => `<span><i style="background:${x.color}${x.dash ? ';height:2px' : ''}"></i>${x.name}</span>`).join('');
       root.querySelector('.mftext').innerHTML = `<p>${s.txt}</p><p class="cap">נקודות: נתוני GPU ${wide ? 'על כל טווח הטמפרטורות' : 'בטווח הצר שנמדד סביב T<sub>c</sub>'}. קו מקווקו: פתרון נומרי של Bragg–Williams (מזעור F = E − TS על פני ריכוזי תתי-הסריג).</p>`;
-      lab.load({ ...s.lab, Tr: 1.0, autorun: false }); lab.clickSeg('tab', 'scan');
+      if (load) { lab.load({ ...s.lab, Tr: 1.0, autorun: false }); lab.clickSeg('tab', 'scan'); }   // not on page load: the page's own scenario stays in the window
     };
     root.querySelector('.mfsel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       root.querySelectorAll('.mfsel button').forEach(x => x.classList.toggle('on', x === b)); show(b.dataset.v); });
-    show('bcc');
+    show('bcc', false);
   } },
 
 // ============================================================================ 8
@@ -1361,3 +1461,10 @@ const CHAPTERS = [
   ${modelBox(MODEL_BOX.base.yes, MODEL_BOX.base.no)}`,
   setup() {} },
 ];
+
+// pages: each shows several sections around ONE simulation window
+const CHAPTERS = [
+  { id: 'intro', title: 'מעבר הפאזה', secs: ['intro', 'model', 'transition2d', 'threed', 'order', 'fluct', 'kinetics'] },
+  { id: 'tuning', title: 'מה משנה את המעבר', secs: ['tune', 'landau', 'meanfield', 'dimension'] },
+  { id: 'hood', title: 'שיטה, אימות וסיכום', secs: ['hood', 'summary'] },
+].map(pg => ({ ...pg, sections: pg.secs.map(id => SECTIONS.find(x => x.id === id)) }));

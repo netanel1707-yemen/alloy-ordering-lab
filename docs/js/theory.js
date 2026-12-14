@@ -52,6 +52,8 @@ const Theory = (() => {
     sc:         { name: 'קובי פשוט (3D)',        z: 6,  n: 2, dim: 3, structure: 'NaCl-type', TcExact: 4.511528 },
     bcc:        { name: 'bcc (3D) – פליז β',     z: 8,  n: 2, dim: 3, structure: 'B2 (CsCl)', TcExact: 6.3544 },
     fcc:        { name: 'fcc (3D) – Cu₃Au',      z: 12, n: 4, dim: 3, structure: 'L1₂ / L1₀' },
+    chain:      { name: 'שרשרת (1D)',            z: 2,  n: 2, dim: 1, structure: 'ABAB…' },
+    layered:    { name: 'שכבות (3D)',            z: 4,  n: 2, dim: 3, structure: 'שחמט בכל שכבה' },
   };
 
   return { bwState, bwCurve, yang, landau, landauMin, LATTICES };

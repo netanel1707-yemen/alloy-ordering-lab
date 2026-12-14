@@ -1,38 +1,69 @@
-/* Router: builds the table of contents, renders a chapter, mounts the shared live lab. */
+/* Router: builds the table of contents, renders a page (several sections around ONE simulation window), mounts the shared live lab. */
 (() => {
   const toc = document.getElementById('toc'), main = document.getElementById('main');
   const lab = new Lab(); window.__lab = lab;   // exposed for debugging from the console
   let current = null;
 
-  let lastGroup = null;
+  // table of contents: the three pages, each with links to its sections
   CHAPTERS.forEach((c, i) => {
-    if (c.group !== lastGroup) { toc.insertAdjacentHTML('beforeend', `<div class="group">${c.group}</div>`); lastGroup = c.group; }
-    toc.insertAdjacentHTML('beforeend', `<a href="#${c.id}" data-id="${c.id}" class="${c.star ? 'star' : ''}"><span class="n">${i}</span>${c.title}</a>`);
+    toc.insertAdjacentHTML('beforeend', `<a href="#${c.id}" data-id="${c.id}" class="page"><span class="n">${i + 1}</span>${c.title}</a>`);
+    c.sections.slice(1).forEach(s => toc.insertAdjacentHTML('beforeend', `<a href="#${s.id}" data-sec="${s.id}" class="sub${s.star ? ' star' : ''}">${s.title}</a>`));
   });
+  const pageOf = id => CHAPTERS.find(c => c.id === id) || CHAPTERS.find(c => c.sections.some(s => s.id === id)) || CHAPTERS[0];
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  // later sections sit one heading level below the page title
+  const demote = h => h.replace(/<(\/?)h([1-5])(\b)/g, (_, sl, n, b) => `<${sl}h${+n + 1}${b}`);
+
+  // load a section's own scenario into the page's simulation window
+  function loadSection(sec, scroll) {
+    const slot = main.querySelector('.labslot');
+    if (slot && sec.preset) { lab.mount(slot, { color: 'species', reload: true, ...sec.preset }); if (scroll) lab.el.scrollIntoView({ behavior: reduce(), block: 'center' }); }
+  }
 
   function show(id) {
-    const i = Math.max(0, CHAPTERS.findIndex(c => c.id === id)), ch = CHAPTERS[i];
-    if (current && current.leave) current.leave(lab);
+    const ch = pageOf(id), sec = ch.sections.find(s => s.id === id && s !== ch.sections[0]);
+    toc.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.id === ch.id || (sec && a.dataset.sec === sec.id)));
+    if (current === ch) {                       // same page: no new render, just go to the section and load its scenario
+      const el = sec && document.getElementById('sec-' + sec.id);
+      if (el) { el.scrollIntoView({ behavior: reduce(), block: 'start' }); if (sec.preset) loadSection(sec, false); }
+      else window.scrollTo({ top: 0, behavior: reduce() });
+      return;
+    }
+    if (current) current.sections.forEach(s => s.leave && s.leave(lab));
     current = ch; lab.unlistenAll();
-    toc.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.id === ch.id));
-    const prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
-    main.innerHTML = `<section class="chapter">${ch.html()}
+    const i = CHAPTERS.indexOf(ch), prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
+    let slotUsed = false;
+    const body = ch.sections.map((s, k) => {
+      let h = s.html().replace(/<div class="kicker">[\s\S]*?<\/div>/, '');
+      if (k) h = demote(h);
+      // one simulation window per page: later sections get a button that loads their scenario into it
+      h = h.replace(/<div class="labslot"><\/div>/g, () => {
+        if (!slotUsed) { slotUsed = true; return '<div class="labslot"></div>'; }
+        return `<p class="toslot"><button class="btn showsec" data-sec="${s.id}">הציגו את זה בסימולציה למעלה</button></p>`;
+      });
+      return `<section class="sec" id="sec-${s.id}">${h}</section>`;
+    }).join('');
+    main.innerHTML = `<section class="chapter">${body}
       <div class="chapnav">
         ${next ? `<a class="btn primary" href="#${next.id}">הבא: ${next.title}</a>` : '<span></span>'}
         ${prev ? `<a class="btn" href="#${prev.id}">הקודם: ${prev.title}</a>` : '<span></span>'}
       </div>
-      <footer>Alloy Ordering Lab · מודל איזינג + מונטה קרלו · כל המספרים בכלי מוסברים בפרק "מתחת למכסה".</footer></section>`;
-    const h1 = main.querySelector('h1');
-    if (h1 && ch.tq) h1.insertAdjacentHTML('afterend', `<p class="tq"><span>השאלה על המעבר</span>${ch.tq}</p>`);
+      <footer>Alloy Ordering Lab · מודל איזינג + מונטה קרלו · כל המספרים בכלי מוסברים בעמוד "שיטה, אימות וסיכום".</footer></section>`;
+    ch.sections.forEach(s => {
+      const el = document.getElementById('sec-' + s.id), h = el.querySelector('h1, h2');
+      if (h && s.tq) h.insertAdjacentHTML('afterend', `<p class="tq"><span>השאלה על המעבר</span>${s.tq}</p>`);
+    });
     const slot = main.querySelector('.labslot');
     queueMicrotask(() => a11y(main));
-    if (slot && ch.preset) lab.mount(slot, { color: 'species', ...ch.preset });   // each chapter starts in its own colouring
+    const first = (sec && sec.preset) ? sec : ch.sections.find(s => s.preset);
+    if (slot && first) lab.mount(slot, { color: 'species', ...first.preset });   // each page starts in its own colouring
     else if (!slot) { lab.pause(); if (lab.el.parentNode) lab.el.remove(); }
+    main.querySelectorAll('.showsec').forEach(b => b.onclick = () => loadSection(SECTIONS.find(s => s.id === b.dataset.sec), true));
     main.querySelectorAll('.showme').forEach(b => b.onclick = () => {
       const pr = JSON.parse(b.dataset.preset);
       lab.mount(main.querySelector('.labslot'), { reload: true, ...pr });
       if (pr.ramp) setTimeout(() => lab.ramp(pr.ramp), 400);      // e.g. "cool slowly from above Tc
-      lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      lab.el.scrollIntoView({ behavior: reduce(), block: 'center' });
     });
     // "guess first" questions: the answer and the run button appear only after a choice
     main.querySelectorAll('.predict').forEach(q => q.querySelectorAll('.popt').forEach(o => o.onclick = () => {
@@ -52,16 +83,17 @@
         if (document.documentElement.dataset.skin !== u) document.getElementById('skin').click();
       };
     });
-    ch.setup && ch.setup(main, lab);
-    window.dispatchEvent(new CustomEvent('chapter', { detail: { id: ch.id, index: i, root: main } }));   // skins (forge.js) decorate the chapter
-    window.scrollTo({ top: 0 });
+    ch.sections.forEach(s => s.setup && s.setup(document.getElementById('sec-' + s.id), lab));
+    window.dispatchEvent(new CustomEvent('chapter', { detail: { id: ch.id, index: i, root: main } }));   // skins (forge.js) decorate the page
+    const el = sec && document.getElementById('sec-' + sec.id);
+    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
   }
 
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
   document.getElementById('theme').onclick = () => {
     const d = document.documentElement, dark = d.dataset.theme !== 'dark';
     d.dataset.theme = dark ? 'dark' : ''; localStorage.setItem('theme', dark ? 'dark' : '');
-    show(current.id);
+    const keep = location.hash.slice(1); current = null; show(keep || CHAPTERS[0].id);
   };
   // ---- lecture mode: big type + "stations" that set up the simulation for each point of the story
   const STATIONS = [
@@ -80,12 +112,12 @@
   document.body.appendChild(bar);
   const go = k => {
     station = Math.max(0, Math.min(STATIONS.length - 1, k)); const S = STATIONS[station];
-    if (current.id !== S.ch) location.hash = S.ch;            // hashchange renders the chapter synchronously
+    if (location.hash.slice(1) !== S.ch) location.hash = S.ch;  // hashchange renders the page synchronously
     setTimeout(() => {
       const slot = document.querySelector('main .labslot');
       if (S.p && slot) { lab.mount(slot, { reload: true, ...S.p }); if (S.p.ramp) setTimeout(() => lab.ramp(S.p.ramp), 400);
         lab.el.scrollIntoView({ block: 'center' }); }
-      else window.scrollTo({ top: 0 });
+      else { const el = document.getElementById('sec-' + S.ch); if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 }); }
     }, 60);
     bar.querySelector('.stxt').innerHTML = `תחנה ${station + 1} מתוך ${STATIONS.length}: ${S.t}`;
     bar.querySelector('.sask').innerHTML = S.ask ? `שאלה לכיתה: ${S.ask}` : '';

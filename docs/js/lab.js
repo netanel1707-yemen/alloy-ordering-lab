@@ -14,8 +14,21 @@ function tcRef(lattice, x) {
   if (lattice === 'triangular' && near(x, 1 / 3)) return { Tc: 1.37, src: 'המדידה שלנו (L=48), בקירוב' };
   return null;
 }
-// The reference values above are for the pure nearest-neighbour model with J1 = 1 (T in units of J1).
-function tcRefFor(p) { return (p.J2 === 0 && p.J1 > 0) ? tcRef(p.lattice, p.xA) : null; }
+// Like atoms attracting (J1 < 0): phase separation; at x = 1/2 its critical point is the ferromagnet's Tc.
+// On lattices made of two sublattices (square, sc, bcc) it equals the ordering Tc exactly; on fcc and triangular it does not.
+const TC_SEP = { square: 2 / Math.log(1 + Math.SQRT2), triangular: 4 / Math.log(3), sc: 4.5115, bcc: 6.3546, fcc: 9.7944 };
+// The reference values are for the pure nearest-neighbour model with |J1| = 1 (T in units of |J1|).
+function tcRefFor(p) {
+  if (p.J2 !== 0 || ['chain', 'layered'].includes(p.lattice)) return null;
+  if (p.J1 > 0) return tcRef(p.lattice, p.xA);
+  if (p.J1 < 0 && Math.abs(p.xA - 0.5) < 0.02 && TC_SEP[p.lattice]) return { Tc: TC_SEP[p.lattice], src: 'ספרות (נקודה קריטית של הפרדת הפאזות)' };
+  return null;
+}
+// layered lattice: specific-heat peak of an L = 12 run (tools/layered_cpeak.js) vs R = J_perp / J; only a scale for the slider
+const LAYER_TC = [[0, 2.30], [0.01, 2.40], [0.03, 2.40], [0.1, 2.70], [0.3, 3.10], [1, 4.30]];
+function layerTc(R) { const t = LAYER_TC, r = Math.max(0, Math.min(1, R));
+  for (let i = 1; i < t.length; i++) if (r <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (r - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+  return t[t.length - 1][1]; }
 
 // Kelvin calibration (one experimental point per structure): only to give a feeling of scale.
 function kelvin(lattice, x) {
@@ -58,11 +71,11 @@ class Lab {
         <div class="task" hidden></div>
         <div class="readout">
           <div class="big" title="הטמפרטורה ביחס לטמפרטורת המעבר. מתחת ל-1: פאזה מסודרת"><label>T / T<sub>c</sub></label><b class="rTr">–</b><small class="rT"></small></div>
-          <div class="big" title="סדר ארוך-טווח: 1 = סדר מושלם, 0 = אין סדר"><label>סדר ψ</label><b class="rpsi">–</b><i class="bar"><i class="barfill"></i></i></div>
+          <div class="big" title="סדר ארוך-טווח: 1 = סדר מושלם, 0 = אין סדר"><label class="lpsi">סדר ψ</label><b class="rpsi">–</b><i class="bar"><i class="barfill"></i></i></div>
           <div title="צעדי מונטה קרלו: ניסיון החלפה אחד לכל אטום"><label>זמן (MCS)</label><b class="rt">0</b></div>
         </div>
         <p class="perfnote cap" hidden></p>
-        <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> · <span title="איזה חלק מהאטומים יושב באזור מסודר (ולא בתמיסה המוצקה). נמדד מהסביבה של כל אטום">פאזה מסודרת <b class="rof">–</b></span> <span class="kel"></span></div>
+        <div class="minor">אנרגיה לאתר <b class="re">–</b> · סדר מקומי α₁ <b class="ra">–</b> <span class="rxw" hidden>· הרכב x<sub>A</sub> <b class="rx">–</b></span> · <span title="איזה חלק מהאטומים יושב באזור מסודר (ולא בתמיסה המוצקה). נמדד מהסביבה של כל אטום">פאזה מסודרת <b class="rof">–</b></span> <span class="kel"></span></div>
         <div class="tmap" title="מפת המעבר: עקומת שיווי המשקל של המערכת הזו, והמקום של הסימולציה עליה">
           <div class="tmap-head"><b>מפת המעבר</b><span class="tmap-type"></span></div>
           <div class="tmap-box"><canvas class="cmap"></canvas></div>
@@ -93,15 +106,20 @@ class Lab {
             <div class="row">
               <label>סריג <select class="selLat">
                 <option value="square">ריבועי 2D</option><option value="triangular">משולשי 2D</option>
-                <option value="sc">קובי פשוט 3D</option><option value="bcc">bcc 3D (פליז β)</option><option value="fcc">fcc 3D (Cu₃Au)</option></select></label>
+                <option value="sc">קובי פשוט 3D</option><option value="bcc">bcc 3D (פליז β)</option><option value="fcc">fcc 3D (Cu₃Au)</option>
+                <option value="chain">שרשרת 1D</option><option value="layered">שכבות 3D (צימוד בין שכבות)</option></select></label>
               <label>גודל <select class="selL"></select></label>
               <label>הרכב x<sub>A</sub> <select class="selX"></select></label>
             </div>
             <div class="row">
-              <label>דינמיקה <select class="selDyn"><option value="global">החלפה גלובלית (שיווי משקל מהיר)</option><option value="local">החלפת שכנים (דיפוזיה)</option></select></label>
+              <label>דינמיקה <select class="selDyn"><option value="global">החלפה גלובלית (שיווי משקל מהיר)</option><option value="local">החלפת שכנים (דיפוזיה)</option><option value="flip">מערכת פתוחה: מגע עם מאגר (μ)</option></select></label>
             </div>
-            <div class="sl"><span>J₂ / J₁</span><input type="range" class="sJ2" min="-0.5" max="0.5" step="0.05" value="0"><output class="oJ2">0</output></div>
-            <div class="cap">J₂ = אינטראקציה עם שכן שני (0 = מודל השכנים הקרובים בלבד).</div>
+            <div class="row"><span class="cap">סוג הקשר</span>
+              <div class="seg" data-k="sign" title="הסימן של J₁: מי נמשך למי">
+                <button data-v="1" class="on">A–B נמשכים: סידור</button><button data-v="-1">A–A נמשכים: הפרדת פאזות</button></div></div>
+            <div class="sl rowH" hidden><span>Δμ (השדה h)</span><input type="range" class="sH" min="-3" max="3" step="0.05" value="0"><output class="oH">0</output></div>
+            <div class="sl"><span class="lJ2">J₂ / J₁</span><input type="range" class="sJ2" min="-0.5" max="0.5" step="0.05" value="0"><output class="oJ2">0</output></div>
+            <div class="cap cJ2">J₂ = אינטראקציה עם שכן שני (0 = מודל השכנים הקרובים בלבד).</div>
           </details>
         </div>
       </div>
@@ -127,7 +145,7 @@ class Lab {
     this.ch1 = new Chart(q('.ch1'), {}); this.ch2 = new Chart(q('.ch2'), {});
     this.chMap = new Chart(q('.cmap'), { x: 'T / Tc', y: 'ψ', xr: [0, 2.2], yr: [0, 1.05] });
     this.engine = new Engine(m => this.onMsg(m));
-    this.p = { lattice: 'square', L: 48, xA: 0.5, J1: 1, J2: 0, T: 1.5, init: 'random', local: false, seed: 7 };
+    this.p = { lattice: 'square', L: 48, xA: 0.5, J1: 1, J2: 0, T: 1.5, init: 'random', local: false, dyn: 'exchange', h: 0, seed: 7 };
     this.tab = 'time'; this.series = []; this.ehist = []; this.scanPts = []; this.running = false;
     this.bind();
   }
@@ -139,6 +157,7 @@ class Lab {
       const b = e.target.closest('button'); if (!b) return;
       const k = seg.dataset.k, v = b.dataset.v;
       if (k === 'start' || k === 'ramp') return;
+      if (k === 'sign') { this.load({ J1: +v }); return; }
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       if (k === 'color') this.setColor(v);
       if (k === 'hide') { this.r3.hide = +v; if (v === '2' && this.r3.mode !== 'phase') this.clickSeg('color', 'phase'); this.draw(); }
@@ -156,8 +175,12 @@ class Lab {
     q('.selLat').onchange = e => { const lat = e.target.value; this.load({ lattice: lat, ...this.defaultsFor(lat), Tr: 0.8 }); };
     q('.selL').onchange = e => { q('.perfnote').hidden = true; this.load({ L: +e.target.value }); };
     q('.selX').onchange = e => this.load({ xA: +e.target.value });
-    q('.selDyn').onchange = e => { this.p.local = e.target.value === 'local'; this.engine.send('set', { local: this.p.local }); };
-    q('.sJ2').oninput = e => { q('.oJ2').textContent = e.target.value; this.p.J2 = +e.target.value; this.engine.send('set', { J2: this.p.J2 }); };
+    q('.selDyn').onchange = e => { const v = e.target.value;
+      if (v === 'flip' || this.p.dyn === 'flip') return this.load({ dyn: v === 'flip' ? 'flip' : 'exchange', local: v === 'local', h: 0 });
+      this.p.local = v === 'local'; this.engine.send('set', { local: this.p.local }); };
+    q('.sH').oninput = e => { q('.oH').textContent = (+e.target.value).toFixed(2); this.p.h = +e.target.value; this.engine.send('set', { h: this.p.h }); };
+    q('.sJ2').oninput = e => { q('.oJ2').textContent = e.target.value; this.p.J2 = +e.target.value; this.engine.send('set', { J2: this.p.J2 });
+      if (this.p.lattice === 'layered') this.updateTSlider(); };
     q('.bscanC').onclick = () => this.scan('cool');
     q('.bscanH').onclick = () => this.scan('heat');
   }
@@ -165,15 +188,30 @@ class Lab {
   defaultsFor(lat) {
     return {
       square: { L: 64, xA: 0.5 }, triangular: { L: 36, xA: 1 / 3 }, sc: { L: 16, xA: 0.5 },
-      bcc: { L: 16, xA: 0.5 }, fcc: { L: 12, xA: 0.25 },
+      bcc: { L: 16, xA: 0.5 }, fcc: { L: 12, xA: 0.25 }, chain: { L: 256, xA: 0.5, J2: 0 }, layered: { L: 16, xA: 0.5, J2: 0.1 },
     }[lat];
   }
 
   fillSelects() {
     const q = this.q, lat = this.p.lattice;
-    const Ls = { square: [16, 24, 32, 48, 64, 96, 128], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20] }[lat];
+    const Ls = { square: [16, 24, 32, 48, 64, 96, 128], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20],
+      chain: [64, 128, 256, 512], layered: [8, 12, 16, 20] }[lat];
     const Xs = { square: [[0.5, '1/2 (AB)'], [0.4, '0.40'], [0.3, '0.30']], triangular: [[1 / 3, '1/3'], [0.5, '1/2']],
-      sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']] }[lat];
+      sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']],
+      chain: [[0.5, '1/2'], [0.3, '0.30']], layered: [[0.5, '1/2']] }[lat];
+    // model controls follow the parameters: sign of J1, open system (field), J2 or the inter-layer coupling
+    this.el.querySelectorAll('.seg[data-k=sign] button').forEach(b => b.classList.toggle('on', +b.dataset.v === Math.sign(this.p.J1 || 1)));
+    q('.selDyn').value = this.p.dyn === 'flip' ? 'flip' : this.p.local ? 'local' : 'global';
+    q('.rowH').hidden = this.p.dyn !== 'flip'; q('.sH').value = this.p.h || 0; q('.oH').textContent = (this.p.h || 0).toFixed(2);
+    const lay = lat === 'layered', sJ = q('.sJ2');
+    sJ.min = lay ? 0 : -0.5; sJ.max = lay ? 1 : 0.5; sJ.step = lay ? 0.01 : 0.05; sJ.value = this.p.J2; q('.oJ2').textContent = this.p.J2;
+    q('.lJ2').textContent = lay ? 'J⊥ / J (בין שכבות)' : 'J₂ / J₁';
+    q('.cJ2').textContent = lay ? 'J⊥ = הקשר בין שכבות סמוכות. 0 = שכבות דו-ממדיות נפרדות, 1 = קובי פשוט רגיל.' : 'J₂ = אינטראקציה עם שכן שני (0 = מודל השכנים הקרובים בלבד).';
+    q('.rxw').hidden = this.p.dyn !== 'flip';
+    q('.lpsi').textContent = this.p.J1 < 0 ? 'הפרדה ψ' : 'סדר ψ';
+    // colourings that read the sublattices mean nothing when like atoms cluster
+    ['domain', 'phase'].forEach(v => { const b = this.el.querySelector(`.seg[data-k=color] button[data-v="${v}"]`); if (b) b.hidden = this.p.J1 < 0; });
+    if (this.p.J1 < 0 && this.r2.mode !== 'species') this.clickSeg('color', 'species');
     q('.selLat').value = lat;
     q('.selL').innerHTML = Ls.map(L => `<option ${L === this.p.L ? 'selected' : ''}>${L}</option>`).join('');
     q('.selX').innerHTML = Xs.map(([v, t]) => `<option value="${v}" ${Math.abs(v - this.p.xA) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('');
@@ -181,10 +219,13 @@ class Lab {
 
   // ------------------------------------------------------------------ public
   mount(slot, preset = {}) {
+    // a scenario that names a lattice starts from the plain model unless it says otherwise (sign of J1, closed system, no field, J2 of the lattice)
+    if (preset.lattice) preset = { J1: 1, dyn: 'exchange', h: 0, local: false, J2: (this.defaultsFor(preset.lattice) || {}).J2 ?? 0, ...preset };
     slot.appendChild(this.el);
     this.el.classList.toggle('band', !!preset.band); this.q('.perfnote').hidden = true;
     if ('task' in preset || !preset.reload) { const t = this.q('.task'); t.hidden = !preset.task; t.innerHTML = preset.task ? '<b>נסו:</b> ' + preset.task : ''; }
-    const need = ['lattice', 'L', 'xA', 'J2'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
+    const need = ['lattice', 'L', 'xA', 'J1', 'J2', 'dyn', 'h'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
+    if (preset.adv !== undefined) this.q('.adv').open = !!preset.adv;
     if (preset.color) this.clickSeg('color', preset.color);
     if (preset.tab) this.clickSeg('tab', preset.tab);
     if (need) this.load(preset);
@@ -197,7 +238,8 @@ class Lab {
   clickSeg(k, v) { const b = this.el.querySelector(`.seg[data-k=${k}] button[data-v="${v}"]`); if (b) b.click(); }
 
   load(preset) {
-    const { autorun, color, tab, reload, Tr, task, ...rest } = preset;
+    const { autorun, color, tab, reload, Tr, task, adv, ...rest } = preset;
+    if (rest.lattice && rest.lattice !== this.p.lattice && !('J2' in rest)) rest.J2 = (this.defaultsFor(rest.lattice) || {}).J2 ?? 0;
     this._ema = null; this._nf = 0; this.rampDir = 0; this.looping = null; this.loopPts = null; this.phase = null; if (this.r3) this.r3.lastPhase = null; if (this.el) { this.rampUI(); this.note(''); }
     Object.assign(this.p, rest);
     const tc = this.tc();
@@ -209,8 +251,10 @@ class Lab {
   }
 
   // Tc scales with |J1| (T is measured in units of the bond energy); for J1 ≈ 0 use the J1 = 1 scale
-  tc() { const r = tcRef(this.p.lattice, this.p.xA), L = Theory.LATTICES[this.p.lattice];
-    const base = r ? r.Tc : 0.7 * L.z * 0.5, j = Math.abs(this.p.J1);
+  tc() { const lat = this.p.lattice, r = tcRefFor({ ...this.p, J1: Math.sign(this.p.J1) || 1, J2: lat === 'layered' ? 0 : this.p.J2 }) || (this.p.J1 >= 0 && tcRef(lat, this.p.xA)), L = Theory.LATTICES[lat];
+    // the chain has no transition: the slider then runs in units of J (scale 1); the layered lattice uses the measured C peak
+    const sep = this.p.J1 < 0 && lat !== 'layered' && TC_SEP[lat];
+    const base = lat === 'chain' ? 1 : lat === 'layered' ? layerTc(this.p.J2) : sep ? sep : r ? r.Tc : 0.7 * L.z * 0.5, j = Math.abs(this.p.J1);
     return base * (j > 0.02 ? j : 1); }
   tMax() { return 2.2 * this.tc(); }
   sliderT() { return 0.02 * this.tc() + (+this.q('.sT').value / 1000) * (this.tMax() - 0.02 * this.tc()); }
@@ -341,6 +385,7 @@ class Lab {
       this.q('.barfill').style.width = Math.max(0, Math.min(1, m.psi)) * 100 + '%';
       this.q('.rt').textContent = m.t.toLocaleString('en');
       this.q('.rpsi').textContent = f(m.psi); this.q('.re').textContent = f(m.e); this.q('.ra').textContent = f(m.alpha1);
+      if (m.x !== undefined) this.q('.rx').textContent = f(m.x);
       this.q('.kel').innerHTML = k ? ` · <span class="ltr">${k.name} ≈ ${Math.round(m.T * k.K)} K</span>` : '';
       if (document.activeElement !== this.q('.sT')) this.updateTSlider();
       // the ramp reached the end of the scale (the engine stopped it); replies to older commands are ignored
@@ -355,7 +400,7 @@ class Lab {
       (this.listeners || []).forEach(f => f(m, this));
       window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
       if (m.running) {
-        this.series.push([m.t, m.T, m.e, m.psi, m.alpha1]); if (this.series.length > 1500) this.series.shift();
+        this.series.push([m.t, m.T, m.e, m.psi, m.alpha1, m.x]); if (this.series.length > 1500) this.series.shift();
         this.ehist.push(m.e); if (this.ehist.length > 1500) this.ehist.shift();
       }
       this.drawChartsThrottled();
@@ -396,7 +441,12 @@ class Lab {
   // ---- the transition map: equilibrium psi(T/Tc) of the system on screen + "you are here" + recent path
   refCurve() {
     const p = this.p, D = window.RESEARCH || {}, near = (a, b) => Math.abs(a - b) < 0.02;
-    if (!(p.J1 > 0.02 && p.J2 === 0)) return null;
+    if (p.lattice === 'chain' && p.J2 === 0) { const t = [0.02, 2.2];
+      return { type: 'smooth', label: 'אין מעבר', src: 'פתרון מדויק: ψ = 0 בכל T > 0', main: { x: t, y: [0, 0] } }; }
+    if (p.J1 < -0.02 && p.J2 === 0 && p.lattice === 'square' && near(p.xA, 0.5) && !p.h) {
+      const t = [...Array(221).keys()].map(k => 0.01 + k / 100), tc0 = TC_SEP.square;
+      return { type: 'smooth', label: 'רציף', src: 'יאנג: ההרכב של שתי הפאזות', main: { x: t, y: t.map(f => Theory.yang(f * tc0)) } }; }
+    if (!(p.J1 > 0.02 && p.J2 === 0) || p.h) return null;
     const tc0 = (tcRef(p.lattice, p.xA) || {}).Tc; if (!tc0) return null;
     const ser = (T, y) => ({ x: T.map(t => t / tc0), y });
     if (p.lattice === 'square' && near(p.xA, 0.5)) {
@@ -417,7 +467,8 @@ class Lab {
     if (!this.chMap || !this.el.isConnected) return;
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     const acc = css('--accent'), good = css('--good'), muted = css('--muted'), bad = css('--bad');
-    const tc = this.tc(), known = !!tcRefFor(this.p), ref = this.refCurve(), ser = [];
+    const tc = this.tc(), known = !!tcRefFor(this.p) && !this.p.h, ref = this.refCurve(), ser = [];
+    this.chMap.opt.x = this.p.lattice === 'chain' ? 'T / J' : 'T / Tc'; this.chMap.opt.y = this.p.J1 < 0 ? 'ψ (הפרדה)' : 'ψ';
     if (ref) {
       const col = ref.type === 'sharp' ? css('--s2') : css('--s1');   // same hues as the opening graph: continuous blue, sharp orange
       ser.push({ x: ref.main.x, y: ref.main.y, color: col, width: 2 });
@@ -431,14 +482,18 @@ class Lab {
     } else if (S.length > 1) ser.push({ x: S.map(r => r[1] / tc), y: S.map(r => r[3]), color: muted, width: 1.2 });
     const st = this.st;
     if (st) ser.push({ x: [st.T / tc], y: [st.psi], color: good, points: true, line: false, r: 6 });
-    const regions = known ? [{ x0: 0, x1: 1, color: css('--A'), alpha: .08, label: 'מסודרת', y: 0.5 }, { x0: 1, x1: 2.2, color: css('--B'), alpha: .05, label: 'מופרעת', y: 0.5 }] : [];
+    const sepL = this.p.J1 < 0, regions = known ? [{ x0: 0, x1: 1, color: css('--A'), alpha: .08, label: sepL ? 'שתי פאזות' : 'מסודרת', y: 0.5 }, { x0: 1, x1: 2.2, color: css('--B'), alpha: .05, label: sepL ? 'אחידה' : 'מופרעת', y: 0.5 }] : [];
     this.chMap.set(ser, { regions, vlines: known ? [{ x: 1, label: 'Tc' }] : [], legend: 'none' });
     const ty = this.q('.tmap-type');
     ty.innerHTML = ref ? `<span class="pill ${ref.type === 'sharp' ? 'sharp' : 'smooth'}">${ref.label}</span>` : '';
     let cap;
-    if (!known) cap = 'לפרמטרים האלה אין T<sub>c</sub> ידוע – הנקודה הירוקה מראה רק את המצב הנוכחי.';
+    if (this.p.lattice === 'chain') cap = 'בשרשרת חד-ממדית <b>אין מעבר פאזה</b>: בכל T > 0 הסדר ארוך-הטווח הוא 0 בשרשרת ארוכה. הנקודה הירוקה: המצב עכשיו (בשרשרת סופית ובטמפרטורה נמוכה ψ יכול להיות גדול מ-0 לזמן מה).';
+    else if (this.p.h && tcRefFor(this.p)) cap = 'השדה h ≠ 0 מזיז את המעבר, ולכן T<sub>c</sub> של h = 0 כבר לא מסמן את הגבול. הנקודה הירוקה: המצב עכשיו.';
+    else if (this.p.lattice === 'layered') cap = `שכבות: הסקאלה מבוססת על שיא החום הסגולי שמדדנו (L = 12) עבור J⊥ = ${this.p.J2}, כ-${this.tc().toFixed(2)}. זו הערכה, לא T<sub>c</sub> מדויק.`;
+    else if (!known) cap = 'לפרמטרים האלה אין T<sub>c</sub> ידוע – הנקודה הירוקה מראה רק את המצב הנוכחי.';
     else {
-      const f = st ? st.T / tc : null, where = f === null ? '' : (Math.abs(f - 1) < 0.03 ? '<b>ממש על המעבר</b> – כאן התנודות הכי גדולות' : f < 1 ? 'מתחת למעבר: <b>פאזה מסודרת</b>' : 'מעל המעבר: <b>פאזה מופרעת</b>');
+      const sep = this.p.J1 < 0, f = st ? st.T / tc : null, where = f === null ? '' : (Math.abs(f - 1) < 0.03 ? '<b>ממש על המעבר</b> – כאן התנודות הכי גדולות'
+        : f < 1 ? (sep ? 'מתחת למעבר: <b>שתי פאזות</b> (אזור עשיר ב-A ואזור עשיר ב-B)' : 'מתחת למעבר: <b>פאזה מסודרת</b>') : (sep ? 'מעל המעבר: <b>תמיסה אחידה</b>' : 'מעל המעבר: <b>פאזה מופרעת</b>'));
       cap = (where ? '🟢 אתם כאן: ' + where + '. ' : '') +
         (ref ? `הקו: שיווי משקל (${ref.src})${ref.alt ? `, המקווקו: ${ref.altName} – הפער ביניהם הוא היסטרזיס` : ''}. ` : '') +
         (LP && LP.length > 1 ? 'הלולאה שלכם: <b style="color:var(--bad)">אדום – בחימום</b>, <b style="color:var(--s1)">כחול – בקירור</b>.' : 'האפור: המסלול שלכם.');
@@ -453,8 +508,10 @@ class Lab {
     if (this.tab === 'time') {
       const S = this.series, t = S.map(r => r[0]);
       this.ch1.opt = { x: 'זמן (MCS)', y: 'ψ , α₁', yr: [-1.05, 1.55] };     // head-room above ψ = 1 for the legend
-      this.ch1.set([{ name: 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: css('--s1') },
-        { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: css('--s2') }]);
+      const s1 = [{ name: this.p.J1 < 0 ? 'ψ  הפרדת פאזות' : 'ψ  סדר ארוך-טווח', x: t, y: S.map(r => r[3]), color: css('--s1') },
+        { name: 'α₁  סדר קצר-טווח', x: t, y: S.map(r => r[4]), color: css('--s2') }];
+      if (this.p.dyn === 'flip') s1.push({ name: 'x_A  הרכב', x: t, y: S.map(r => r[5]), color: css('--s3') });
+      this.ch1.set(s1);
       this.ch2.opt = { x: 'זמן (MCS)', y: 'e / J' };
       this.ch2.set([{ name: 'אנרגיה לאתר', x: t, y: S.map(r => r[2]), color: css('--s3') }]);
       cap.textContent = 'ψ = 1 סדר מושלם, ψ ≈ 0 אין סדר. α₁ < 0: אטום מעדיף שכן מהסוג השני (סדר מקומי). צעד זמן (MCS) = ניסיון החלפה אחד לכל אטום.';
@@ -463,7 +520,7 @@ class Lab {
       const L = Theory.LATTICES[this.p.lattice];
       const Tf = [...Array(120).keys()].map(k => 0.5 * tc + k / 119 * 1.2 * tc);
       const ser1 = [{ name: 'מונטה קרלו (חי)', x: T, y: P.map(p => p.psi), color: css('--s1'), points: true, line: false }];
-      if (this.p.J1 > 0.02 && this.p.J2 === 0) {      // Bragg–Williams of the same model (ordering, nearest neighbours)
+      if (this.p.J1 > 0.02 && this.p.J2 === 0 && !['chain', 'layered'].includes(this.p.lattice) && !this.p.h) {      // Bragg–Williams of the same model (ordering, nearest neighbours)
         const jj = this.p.J1;
         const bwTs = [...Array(140).keys()].map(k => 0.5 * tc + k / 139 * (Math.max(1.6 * tc, 1.15 * L.z * 0.5 * jj) - 0.5 * tc));
         const bw = Theory.bwCurve(bwTs.map(t => t / jj), L.n, L.z, this.p.xA);
@@ -474,7 +531,10 @@ class Lab {
       this.ch1.opt = { x: 'T / J', y: 'ψ', yr: [0, 1.02] };
       this.ch1.set(ser1, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: 'bl' });
       this.ch2.opt = { x: 'T / J', y: 'C / k_B   (חום סגולי)' };
-      this.ch2.set([{ name: 'C = N·Var(e)/T²', x: T, y: P.map(p => p.C), color: css('--s2'), points: true }], { vlines: ref ? [{ x: tc, label: 'Tc' }] : [] });
+      const ser2 = [{ name: 'C = N·Var(e)/T²', x: T, y: P.map(p => p.C), color: css('--s2'), points: true }];
+      if (this.p.lattice === 'chain' && this.p.J2 === 0 && this.p.dyn !== 'flip') {     // exact chain: C = (J/T)² sech²(J/T) – a smooth bump, no divergence
+        const j = Math.abs(this.p.J1) || 1; ser2.push({ name: 'מדויק (שרשרת): בלי שום שיא חד', x: Tf, y: Tf.map(t => (j / t) ** 2 / Math.cosh(j / t) ** 2), color: muted, dash: [6, 4] }); }
+      this.ch2.set(ser2, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: ser2.length > 1 ? 'tr' : 'none' });
       cap.textContent = 'כל נקודה: הגעה לשיווי משקל ואז ממוצע על מאות צעדים. החום הסגולי מחושב מתנודות האנרגיה (תנודה–דיסיפציה). קו מקווקו: תאוריית השדה הממוצע של אותו מודל – שימו לב כמה היא מגזימה ב-Tc.';
     } else {
       const E = this.ehist; if (E.length < 20) { this.ch1.set([]); this.ch2.set([]); cap.textContent = 'הפעילו את הסימולציה בטמפרטורה קבועה כדי לאסוף היסטוגרמה.'; return; }

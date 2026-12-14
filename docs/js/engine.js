@@ -4,7 +4,10 @@
  * Model: binary alloy on a lattice, Ising form.
  *   sigma_i = +1 (atom A) / -1 (atom B)
  *   H = J1 * sum_{nn} s_i s_j + J2 * sum_{nnn} s_i s_j      (J > 0: unlike atoms attract -> ordering)
+ *   J1 < 0: like atoms attract -> phase separation (clustering) instead of ordering.
  * Dynamics: Kawasaki exchange (composition conserved), Metropolis acceptance.
+ *   'flip'   : open system (grand canonical): an atom may turn A <-> B in contact with a reservoir;
+ *              the field h = (mu_A - mu_B)/2 is the alloy's version of the magnetic field, H -= h * sum s_i
  *   'global' : swap any A with any B  (fast equilibrium)
  *   'local'  : swap nearest neighbours (diffusion-like kinetics)
  * Time unit: 1 MCS (Monte Carlo step) = N swap attempts.
@@ -38,6 +41,24 @@ function ENGINE_WORKER() {
     fcc: [[0, 0, 0], [1, 1, 0], [1, 0, 1], [0, 1, 1]],
   };
 
+  // per-site cosine / sine of the longest wave along each lattice axis (for the phase-separation order parameter)
+  function waves(cells, N, L, axes) {
+    const fc = [], fs = [];
+    for (let a = 0; a < axes; a++) { const c = new Float32Array(N), sn = new Float32Array(N);
+      for (let n = 0; n < N; n++) { const ph = 2 * Math.PI * cells[n * 3 + a] / L; c[n] = Math.cos(ph); sn[n] = Math.sin(ph); }
+      fc.push(c); fs.push(sn); }
+    return { fc, fs };
+  }
+
+  // 1D chain: a ring of L sites, shells = first and second neighbours
+  function build1D(L) {
+    const N = L, nbr = [1, 2].map(d => { const t = new Int32Array(N * 2);
+      for (let i = 0; i < N; i++) { t[2 * i] = (i + d) % N; t[2 * i + 1] = (i - d + N) % N; } return { t, z: 2 }; });
+    const sub = new Int8Array(N), pos = new Float32Array(N * 3), cells = new Int32Array(N * 3);
+    for (let i = 0; i < N; i++) { sub[i] = i % 2; pos[3 * i] = i; cells[3 * i] = i; }
+    return { N, nbr, sub, nsub: 2, pos, dim: 1, ...waves(cells, N, L, 1) };
+  }
+
   function build2D(kind, L) {
     const N = L * L, tri = kind === 'triangular';
     const metric = tri ? (a, b) => a * a + b * b + a * b : (a, b) => a * a + b * b;
@@ -51,16 +72,19 @@ function ENGINE_WORKER() {
         dv.forEach((v, k) => { t[idx(i, j) * z + k] = idx(i + v[0], j + v[1]); });
       return { t, z };
     });
-    const sub = new Int8Array(N), pos = new Float32Array(N * 3);
+    const sub = new Int8Array(N), pos = new Float32Array(N * 3), cells = new Int32Array(N * 3);
     for (let i = 0; i < L; i++) for (let j = 0; j < L; j++) {
-      const n = idx(i, j);
+      const n = idx(i, j); cells[3 * n] = i; cells[3 * n + 1] = j;
       sub[n] = tri ? (((i - j) % 3) + 3) % 3 : (i + j) % 2;
       pos[3 * n] = tri ? i + 0.5 * j : i; pos[3 * n + 1] = tri ? Math.sqrt(3) / 2 * j : j; pos[3 * n + 2] = 0;
     }
-    return { N, nbr, sub, nsub: tri ? 3 : 2, pos, dim: 2 };
+    return { N, nbr, sub, nsub: tri ? 3 : 2, pos, dim: 2, ...waves(cells, N, L, 2) };
   }
 
+  // 'layered': simple cubic, but shell 1 = bonds inside a layer and shell 2 = bonds between layers,
+  // so J2 plays the role of the inter-layer coupling J_perp
   function buildCubic(kind, L) {
+    const layered = kind === 'layered'; if (layered) kind = 'sc';
     const basis = CUBIC_BASIS[kind], nb = basis.length, n2 = 2 * L;
     const bkey = b => b[0] * 4 + b[1] * 2 + b[2];
     const bset = new Map(basis.map((b, k) => [bkey(b), k]));
@@ -74,26 +98,30 @@ function ENGINE_WORKER() {
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let c = -4; c <= 4; c++)
       if ((a || b || c) && bset.has(mod(a, 2) * 4 + mod(b, 2) * 2 + mod(c, 2))) vecs.push([a, b, c]);
     const d2 = v => v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    const shells = [...new Set(vecs.map(d2))].sort((p, q) => p - q).slice(0, 2);
+    let shells = [...new Set(vecs.map(d2))].sort((p, q) => p - q).slice(0, 2);
     const N = L * L * L * nb, sites = [];
     for (let x = 0; x < L; x++) for (let y = 0; y < L; y++) for (let z = 0; z < L; z++)
       for (const b of basis) sites.push([2 * x + b[0], 2 * y + b[1], 2 * z + b[2]]);
-    const nbr = shells.map(r2 => {
-      const dv = vecs.filter(v => d2(v) === r2), z = dv.length, t = new Int32Array(N * z);
+    const sets = layered ? [vecs.filter(v => d2(v) === shells[0] && v[2] === 0), vecs.filter(v => d2(v) === shells[0] && v[2] !== 0)]
+                         : shells.map(r2 => vecs.filter(v => d2(v) === r2));
+    const nbr = sets.map(dv => {
+      const z = dv.length, t = new Int32Array(N * z);
       sites.forEach((p, n) => dv.forEach((v, k) => { t[n * z + k] = index(p[0] + v[0], p[1] + v[1], p[2] + v[2]); }));
       return { t, z };
     });
+    const cells = new Int32Array(N * 3);
+    sites.forEach((p, n) => { cells[3 * n] = p[0] >> 1; cells[3 * n + 1] = p[1] >> 1; cells[3 * n + 2] = p[2] >> 1; });
     const sub = new Int8Array(N), pos = new Float32Array(N * 3);
     sites.forEach((p, n) => {
       sub[n] = kind === 'sc' ? ((p[0] + p[1] + p[2]) / 2) % 2 : n % nb;
       pos[3 * n] = p[0] / 2; pos[3 * n + 1] = p[1] / 2; pos[3 * n + 2] = p[2] / 2;
     });
-    return { N, nbr, sub, nsub: kind === 'sc' ? 2 : nb, pos, dim: 3 };
+    return { N, nbr, sub, nsub: kind === 'sc' ? 2 : nb, pos, dim: 3, ...waves(cells, N, L, 3) };
   }
 
   // ------------------------------------------------------------ state
   let lat = null, s = null, N = 0, nA = 0, xA = 0.5;
-  let J1 = 1, J2 = 0, T = 2, local = false;
+  let J1 = 1, J2 = 0, T = 2, local = false, flip = false, h = 0;
   let S1 = 0, S2 = 0;                 // sum of s_i s_j over shell-1 / shell-2 bonds
   let countA = null, orderNorm = 1;
   let t = 0, running = false, ramp = 0, Tmin = 0.05, Tmax = 20, cmdId = 0;   // cmdId: last 'set' the page sent, echoed back
@@ -176,9 +204,9 @@ function ENGINE_WORKER() {
 
   function init(p) {
     seed(p.seed ?? 12345);
-    lat = (p.lattice === 'square' || p.lattice === 'triangular') ? build2D(p.lattice, p.L) : buildCubic(p.lattice, p.L);
+    lat = p.lattice === 'chain' ? build1D(p.L) : (p.lattice === 'square' || p.lattice === 'triangular') ? build2D(p.lattice, p.L) : buildCubic(p.lattice, p.L);
     N = lat.N; xA = p.xA; nA = Math.round(xA * N); xA = nA / N;
-    J1 = p.J1 ?? 1; J2 = p.J2 ?? 0; T = p.T ?? 2; local = !!p.local; phaseOn = !!p.phaseOn; lastPhase = 0;
+    J1 = p.J1 ?? 1; J2 = p.J2 ?? 0; T = p.T ?? 2; local = !!p.local; flip = p.dyn === 'flip'; h = p.h ?? 0; phaseOn = !!p.phaseOn; lastPhase = 0;
     s = new Int8Array(N);
     (p.init === 'ordered' ? orderedConfig : randomConfig)();
     computeOrderNorm(); recompute();
@@ -189,6 +217,7 @@ function ENGINE_WORKER() {
 
   // ------------------------------------------------------------ Monte Carlo
   function sweep() {
+    if (flip) return sweepFlip();
     const n0 = lat.nbr[0], n1 = lat.nbr[1], z0 = n0.z, beta = 1 / T, useJ2 = J2 !== 0 && n1;
     for (let k = 0; k < N; k++) {
       const i = (rnd() * N) | 0;
@@ -207,15 +236,40 @@ function ENGINE_WORKER() {
     t++;
   }
 
+  // open system: one attempt per site to turn A <-> B; dE = -2 s_i (J1 f1 + J2 f2 - h)
+  function sweepFlip() {
+    const n0 = lat.nbr[0], n1 = lat.nbr[1], beta = 1 / T, useJ2 = J2 !== 0 && n1;
+    for (let k = 0; k < N; k++) {
+      const i = (rnd() * N) | 0, si = s[i], f1 = fieldSum(n0, i), f2 = useJ2 ? fieldSum(n1, i) : 0;
+      const dE = -2 * si * (J1 * f1 + J2 * f2 - h);
+      if (dE <= 0 || rnd() < Math.exp(-beta * dE)) {
+        s[i] = -si; S1 -= 2 * si * f1; if (n1) S2 -= 2 * si * (useJ2 ? f2 : fieldSum(n1, i));
+        if (si > 0) { countA[lat.sub[i]]--; nA--; } else { countA[lat.sub[i]]++; nA++; }
+      }
+    }
+    xA = nA / N; computeOrderNorm();
+    t++;
+  }
+
+  // phase separation (J1 < 0): strength of the longest composition wave, = 1 for a perfect two-slab state
+  function psiSep() {
+    let best = 0;
+    for (let a = 0; a < lat.fc.length; a++) { const c = lat.fc[a], sn = lat.fs[a]; let C = 0, S = 0;
+      for (let n = 0; n < N; n++) { C += s[n] * c[n]; S += s[n] * sn[n]; }
+      best = Math.max(best, Math.hypot(C, S)); }
+    return Math.min(1, best / N * Math.PI / 2);
+  }
+
   function observables() {
     const per = N / lat.nsub; let q = 0;
     for (let k = 0; k < lat.nsub; k++) q += (countA[k] / per - xA) ** 2;
-    const psi = Math.sqrt(q / orderNorm);
+    // ordering: sublattice order; separation: the composition wave (fixed x) or the composition itself (open system)
+    const psi = J1 >= 0 ? Math.sqrt(q / orderNorm) : flip ? Math.abs(2 * xA - 1) : psiSep();
     const e = (J1 * S1 + J2 * S2) / N;
     // Warren-Cowley SRO, first shell: alpha1 = 1 - P(B next to A) / x_B
     const z = lat.nbr[0].z, nb = N * z / 2, fAB = (1 - S1 / nb) / 2;
     const xB = 1 - xA, alpha1 = (xA > 0 && xB > 0) ? 1 - (fAB * nb) / (N * xA * z) / xB : 0;
-    return { e, psi, alpha1 };
+    return { e, psi, alpha1, x: xA };
   }
 
   // ------------------------------------------------------------ automatic temperature scan
@@ -274,8 +328,9 @@ function ENGINE_WORKER() {
       case 'pause': running = false; scan = null; send(true); break;
       case 'step': for (let k = 0; k < (m.n || 1); k++) sweep(); send(true); break;
       case 'set':
-        if ('T' in m) T = m.T; if ('J1' in m) { J1 = m.J1; } if ('J2' in m) J2 = m.J2;
+        if ('T' in m) T = m.T; if ('J1' in m) { J1 = m.J1; } if ('J2' in m) { J2 = m.J2; recompute(); }
         if ('local' in m) local = m.local; if ('speed' in m) speed = m.speed;
+        if ('dyn' in m) flip = m.dyn === 'flip'; if ('h' in m) h = m.h;
         if ('ramp' in m) ramp = m.ramp; if ('id' in m) cmdId = m.id;
         if ('phaseOn' in m) { phaseOn = m.phaseOn; lastPhase = 0; }
         if ('Tlo' in m) Tmin = m.Tlo; if ('Thi' in m) Tmax = m.Thi;
@@ -286,9 +341,9 @@ function ENGINE_WORKER() {
       case 'history': postMessage({ type: 'history', history, histE }); break;
       case 'clearHist': history = []; histE = []; break;
       case 'series': {        // independent measurement run: neq sweeps to settle, then n samples every `every` sweeps
-        const out = { type: 'series', tag: m.tag, psi: [], e: [] };
+        const out = { type: 'series', tag: m.tag, psi: [], e: [], x: [] };
         for (let k = 0; k < m.neq; k++) sweep();
-        for (let k = 0; k < m.n; k++) { for (let j = 0; j < m.every; j++) sweep(); const o = observables(); out.psi.push(o.psi); out.e.push(o.e); }
+        for (let k = 0; k < m.n; k++) { for (let j = 0; j < m.every; j++) sweep(); const o = observables(); out.psi.push(o.psi); out.e.push(o.e); out.x.push(o.x); }
         postMessage(out); break;
       }
       case 'scan':
