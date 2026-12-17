@@ -170,6 +170,16 @@
       st = await go({ lattice: 'square', L: 32, xA: 0.5, Tr: 0.8 });
       if (lab.p.J1 !== 1 || lab.p.dyn !== 'exchange' || lab.p.h !== 0) log(where, 'plain scenario kept the old model settings');
       lab.pause(); }
+    // layout stability: text that changes while the simulation runs must not change the window's height (it would push the page)
+    where = 'stable';
+    { const lab = window.__lab; lab.mount(document.querySelector('#main .labslot'), { reload: true, autorun: true, lattice: 'square', L: 24, xA: 0.5, Tr: 2.1, init: 'random' }); await wait(800);
+      const h0 = lab.el.offsetHeight, hs = new Set([h0]);
+      for (const f of [0.5, 1.0, 1.5]) { lab.setT(f * lab.tc(), true); await wait(500); hs.add(lab.el.offsetHeight); }
+      lab.setT(2.1 * lab.tc(), true); lab.ramp(1); await wait(1500);
+      if (lab.q('.rampnote').hidden) log(where, 'end-of-scale note did not appear');
+      hs.add(lab.el.offsetHeight);
+      if (hs.size > 1) log(where, 'simulation window changed height while running: ' + [...hs].join('/'));
+      lab.ramp(0); lab.pause(); }
     // diffraction and zoom-out tabs: right peak on each lattice (also right after a lattice change), xi above Tc, blocks, hidden tabs
     where = 'scatter';
     { const lab = window.__lab, go = async (p, ms = 2200) => { lab.mount(document.querySelector('#main .labslot'), { reload: true, autorun: true, ...p }); await wait(ms); };

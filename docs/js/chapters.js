@@ -50,7 +50,7 @@ function loopSetup(root, lab) {
     lab.mount(labSlot(), { lattice: P.lattice, L: P.L, xA: P.xA, Tr: 0.8, init: 'ordered', reload: true, color: 'phase', tab: 'time', autorun: true,
       task: 'הלולאה רצה: קודם חימום איטי, אחר כך קירור באותו קצב. צפו בגרעינים הצבעוניים שמופיעים בקירור בתוך התמיסה המוצקה.' });
     setTimeout(() => { lab.loop(); root.querySelector('.looptext').textContent = 'הלולאה רצה…'; }, 300);
-    lab.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    lab.reveal();
   });
   lab.listen(() => { if (!lab.looping || !cur) return; const now = performance.now(); if (now - last > 300) { last = now; draw(); } });
   const onDone = e => { if (!cur || !root.isConnected) return; done[cur] = { pts: lab.loopPts.slice(), res: lab.loopResult }; draw(); text(); };
@@ -444,7 +444,7 @@ function stripSetup(root, lab) {
     fig.className = 'frame' + (fr.f < 1 ? ' below' : fr.f > 1 ? ' above' : ' at');
     fig.innerHTML = `<figcaption><b class="ltr">T/T<sub>c</sub> = ${fr.f}</b><span class="ltr">ψ = ${fr.psi.toFixed(2)}</span></figcaption><small>${STRIP_TXT[fr.f] || ''}</small>`;
     fig.prepend(cv);
-    fig.onclick = () => { lab.setT(fr.f * lab.tc(), true); lab.clickSeg('tab', 'time'); lab.run(); lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); };
+    fig.onclick = () => { lab.setT(fr.f * lab.tc(), true); lab.clickSeg('tab', 'time'); lab.run(); lab.reveal(); };
     box.appendChild(fig);
   }
   root.querySelector('.stripcap').innerHTML = `סריג ${S.L}×${S.L} (${S.L * S.L} אטומים), דינמיקת Kawasaki על ה-GPU. מתחת ל-T<sub>c</sub> ההתחלה מסודרת ומעליה אקראית, כדי שלא יישארו תחומים "מההתחלה".
@@ -719,7 +719,7 @@ const SECTIONS = [
     root.querySelector('.bJ0').onclick = () => {
       ['.vAA', '.vBB', '.vAB'].forEach(q => root.querySelector(q).value = -1); upd();
       root.querySelector('.bapplyJ').click();
-      labSlot().scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      lab.reveal();
     };
     root.querySelector('.bapplyJ').onclick = () => {
       // keep T fixed in units of |J| so the comparison is fair
@@ -769,7 +769,7 @@ const SECTIONS = [
       const tr = +c.dataset.tr; lab.setT(tr * lab.tc(), true);
       if (tr < 0.1) lab.engine.send('order');
       lab.clickSeg('tab', 'time'); lab.run();
-      lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      lab.reveal();
     });
   } },
 
@@ -856,7 +856,7 @@ const SECTIONS = [
         const xA = Math.min(0.5, Math.max(0.1, Math.round(x * 20) / 20));
         lab.mount(labSlot(), { lattice, L, xA, J1: 1, J2: 0, T, init: 'random', color: 'domain', tab: 'time', reload: true, autorun: true,
           task: `${lattice === 'fcc' ? 'fcc' : 'bcc'}, x = ${xA}, T = ${T.toFixed(2)} J. מתחת לכיפה הסדר יופיע (תחומים בצבע אחיד), מעליה לא.` });
-        lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        lab.reveal();
       });
     });
   } },

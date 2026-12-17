@@ -240,6 +240,13 @@ class Lab {
     setTimeout(() => this.draw(), 50);
   }
   listen(f) { (this.listeners = this.listeners || []).push(f); }
+  // bring the simulation into view only if the lattice is not already fully visible, so buttons near it never make the page jump
+  reveal() {
+    const v = this.q('.lab-view') || this.el; if (!v || !v.isConnected) return;
+    const r = v.getBoundingClientRect(), top = 70;
+    if (r.top >= top && r.bottom <= innerHeight) return;
+    this.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  }
   unlistenAll() { this.listeners = []; }
   clickSeg(k, v) { const b = this.el.querySelector(`.seg[data-k=${k}] button[data-v="${v}"]`); if (b) b.click(); }
 

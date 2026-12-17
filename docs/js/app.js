@@ -17,7 +17,7 @@
   // load a section's own scenario into the page's simulation window
   function loadSection(sec, scroll) {
     const slot = main.querySelector('.labslot');
-    if (slot && sec.preset) { lab.mount(slot, { color: 'species', reload: true, ...sec.preset }); if (scroll) lab.el.scrollIntoView({ behavior: reduce(), block: 'center' }); }
+    if (slot && sec.preset) { lab.mount(slot, { color: 'species', reload: true, ...sec.preset }); if (scroll) lab.reveal(); }
   }
 
   function show(id) {
@@ -25,7 +25,7 @@
     toc.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.id === ch.id || (sec && a.dataset.sec === sec.id)));
     if (current === ch) {                       // same page: no new render, just go to the section and load its scenario
       const el = sec && document.getElementById('sec-' + sec.id);
-      if (el) { el.scrollIntoView({ behavior: reduce(), block: 'start' }); if (sec.preset) loadSection(sec, false); }
+      if (el) { if (sec.preset) loadSection(sec, false); el.scrollIntoView({ behavior: reduce(), block: 'start' }); }   // load first: the window above may change height, and the scroll must aim at the final spot
       else window.scrollTo({ top: 0, behavior: reduce() });
       return;
     }
@@ -63,7 +63,7 @@
       const pr = JSON.parse(b.dataset.preset);
       lab.mount(main.querySelector('.labslot'), { reload: true, ...pr });
       if (pr.ramp) setTimeout(() => lab.ramp(pr.ramp), 400);      // e.g. "cool slowly from above Tc
-      lab.el.scrollIntoView({ behavior: reduce(), block: 'center' });
+      lab.reveal();
     });
     // "guess first" questions: the answer and the run button appear only after a choice
     main.querySelectorAll('.predict').forEach(q => q.querySelectorAll('.popt').forEach(o => o.onclick = () => {

@@ -233,7 +233,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 50px; border-top: 1px
 .readout .bar { display: block; height: 4px; background: var(--bg2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
 .readout .barfill { display: block; height: 100%; width: 0; background: var(--accent); }
 .minor { font-size: 13px; color: var(--muted); padding: 0 4px; }
-.minor b { font-family: var(--mono); font-weight: 500; color: var(--ink2); direction: ltr; display: inline-block; }
+.minor b { font-family: var(--mono); font-weight: 500; color: var(--ink2); direction: ltr; display: inline-block; font-variant-numeric: tabular-nums; min-width: 5ch; }
 .ctl .spacer { flex: 1; }
 .ctl .bplay { min-width: 104px; justify-content: center; }
 .tslider { background: var(--bg2); border-radius: 11px; padding: 8px 12px 2px; }
@@ -280,7 +280,7 @@ details.adv[open] { display: flex; flex-direction: column; gap: 10px; }
 .tmap-head .pill { font-size: 11px; }
 .tmap-box { position: relative; height: 150px; }
 .tmap-box canvas { width: 100%; height: 100%; display: block; }
-.tmap-cap { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+.tmap-cap { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; min-height: calc(3 * 1.45em); }   /* its text changes as T crosses Tc: keep the height fixed */
 .tmap-cap b { color: var(--ink); font-weight: 600; }
 
 /* the question about the transition that each chapter answers */
@@ -537,7 +537,8 @@ body.present .toasts, body.present .letter { display: none; }
 
 /* feedback under the slow heat / cool buttons (end of the temperature scale) */
 .rampnote { margin: 6px 2px 0; font-size: 13.5px; color: var(--ink2); }
-.rampnote[hidden] { display: none; }
+.rampnote { min-height: calc(2 * 1.45em); line-height: 1.45; }      /* space kept even when empty: the note appearing must not push the page */
+.rampnote[hidden] { display: block; visibility: hidden; }
 
 .charts.one { grid-template-columns: 1fr; }
 .hyt td.num { white-space: nowrap; }
