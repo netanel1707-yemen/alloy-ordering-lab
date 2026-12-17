@@ -170,6 +170,27 @@
       st = await go({ lattice: 'square', L: 32, xA: 0.5, Tr: 0.8 });
       if (lab.p.J1 !== 1 || lab.p.dyn !== 'exchange' || lab.p.h !== 0) log(where, 'plain scenario kept the old model settings');
       lab.pause(); }
+    // diffraction and zoom-out tabs: right peak on each lattice (also right after a lattice change), xi above Tc, blocks, hidden tabs
+    where = 'scatter';
+    { const lab = window.__lab, go = async (p, ms = 2200) => { lab.mount(document.querySelector('#main .labslot'), { reload: true, autorun: true, ...p }); await wait(ms); };
+      const tabBtn = v => lab.el.querySelector(`.seg[data-k=tab] button[data-v="${v}"]`), qAt = () => lab.sRes && Scatter.qOf(lab.sGrid, ...lab.sRes.Q).map(v => +v.toFixed(2));
+      await go({ lattice: 'square', L: 48, xA: 0.5, Tr: 1.3, init: 'random', tab: 'diff' }, 3000);
+      if (lab.q('.ci1').hidden) log(where, 'diffraction image not shown');
+      if (!lab.sRes || String(qAt()) !== '0.5,0.5') log(where, 'square: peak not at (1/2, 1/2): ' + qAt());
+      else if (!(lab.sRes.xi > 0.5 && lab.sRes.xi < 10)) log(where, 'square at 1.3 Tc: xi out of range ' + lab.sRes.xi);
+      const want = { bcc: ['0,1', '1,0'], fcc: ['0,1', '1,0', '1,1'], sc: ['0.5,0.5'] };       // |q| of the superlattice peaks in the plane
+      for (const lat of ['bcc', 'fcc', 'sc']) {
+        await go({ lattice: lat, L: 8, xA: lat === 'fcc' ? 0.25 : 0.5, Tr: 0.6, init: 'ordered', tab: 'diff' });
+        const q = qAt(); if (!q || !want[lat].includes(q.map(v => Math.abs(v)).join(','))) log(where, `${lat}: superlattice peak at ${q}`);
+        if (!lab.sRes || !lab.sRes.lro) log(where, `${lat}: ordered crystal not read as long-range order`);
+        if (!tabBtn('rg').hidden) log(where, `${lat}: zoom-out tab offered off the square lattice`);
+      }
+      await go({ lattice: 'square', L: 48, xA: 0.5, Tr: 0.8, init: 'ordered', tab: 'rg' }, 2500);
+      if (lab.tab !== 'rg' || !lab.rgB || lab.rgB.length !== 4) log(where, 'zoom-out: blocks missing ' + (lab.rgB && lab.rgB.length));
+      else if (!(lab.rgB[3].m >= lab.rgB[0].m - 0.05)) log(where, 'zoom-out below Tc did not flow towards order');
+      await go({ lattice: 'chain', L: 128, xA: 0.5, Tr: 0.8 }, 1200);
+      if (lab.tab === 'diff' || lab.tab === 'rg' || !tabBtn('diff').hidden) log(where, 'chain: diffraction tab still offered');
+      lab.clickSeg('tab', 'time'); lab.pause(); }
     where = 'end';
     if (window.__lab) window.__lab.pause();
     location.hash = CHAPTERS[0].id;

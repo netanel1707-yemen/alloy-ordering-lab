@@ -158,6 +158,7 @@ class Lab {
       const k = seg.dataset.k, v = b.dataset.v;
       if (k === 'start' || k === 'ramp') return;
       if (k === 'sign') { this.load({ J1: +v }); return; }
+      if (k === 'tab' && b.hidden) return;                  // a tab that does not apply to this lattice (a script or preset may still ask for it)
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       if (k === 'color') this.setColor(v);
       if (k === 'hide') { this.r3.hide = +v; if (v === '2' && this.r3.mode !== 'phase') this.clickSeg('color', 'phase'); this.draw(); }
@@ -213,8 +214,10 @@ class Lab {
     ['domain', 'phase'].forEach(v => { const b = this.el.querySelector(`.seg[data-k=color] button[data-v="${v}"]`); if (b) b.hidden = this.p.J1 < 0; });
     if (this.p.J1 < 0 && this.r2.mode !== 'species') this.clickSeg('color', 'species');
     const tb = v => this.el.querySelector(`.seg[data-k=tab] button[data-v="${v}"]`);
-    tb('diff').hidden = lat === 'chain'; tb('rg').hidden = lat !== 'square';
-    if ((this.tab === 'diff' && lat === 'chain') || (this.tab === 'rg' && lat !== 'square')) this.clickSeg('tab', 'time');
+    // zoom-out: square lattice only; with A-A attraction at fixed composition the block average is pinned to 2x - 1, so it says nothing
+    const noRg = lat !== 'square' || (this.p.J1 < 0 && this.p.dyn !== 'flip');
+    tb('diff').hidden = lat === 'chain'; tb('rg').hidden = noRg;
+    if ((this.tab === 'diff' && lat === 'chain') || (this.tab === 'rg' && noRg)) this.clickSeg('tab', 'time');
     q('.selLat').value = lat;
     q('.selL').innerHTML = Ls.map(L => `<option ${L === this.p.L ? 'selected' : ''}>${L}</option>`).join('');
     q('.selX').innerHTML = Xs.map(([v, t]) => `<option value="${v}" ${Math.abs(v - this.p.xA) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('');
@@ -230,9 +233,9 @@ class Lab {
     const need = ['lattice', 'L', 'xA', 'J1', 'J2', 'dyn', 'h'].some(k => k in preset && preset[k] !== this.p[k]) || !this.info || preset.reload;
     if (preset.adv !== undefined) this.q('.adv').open = !!preset.adv;
     if (preset.color) this.clickSeg('color', preset.color);
-    if (preset.tab) this.clickSeg('tab', preset.tab);
     if (need) this.load(preset);
     else if (preset.Tr !== undefined) this.setT(preset.Tr * this.tc(), true);
+    if (preset.tab) this.clickSeg('tab', preset.tab);          // after load: which tabs exist depends on the lattice
     if (preset.autorun) this.run(); else if (preset.autorun === false) this.pause();
     setTimeout(() => this.draw(), 50);
   }
@@ -515,6 +518,8 @@ class Lab {
   // ---- diffraction and block spins: computed from the lattice snapshots, only while their tab is open
   analyse(m) {
     if ((this.tab !== 'diff' && this.tab !== 'rg') || !this.info || !window.Scatter || !m.spins) return;
+    if (m.spins.length !== this.info.N) return;                    // a snapshot of the previous lattice, still on its way
+    if (this.scInfo !== this.info) { this.scInfo = this.info; this.sAvg = null; this.sRes = null; this.scCand = null; this.xiPts = []; this.rgCur = null; this.rgOld = []; this.rgB = null; }
     const now = performance.now(); if (now - (this._an || 0) < 180) return; this._an = now;
     const tc = this.tc(), key = Math.round(m.T / tc * 50);          // bins of 0.02 Tc: the averages restart when T moves
     if (this.tab === 'diff') {
@@ -529,7 +534,7 @@ class Lab {
       this.sGrid = g; this.sRes = { Q, xi: fit.xi, sQ, n: this.sCount, lro, Tr: m.T / tc };
       if (this.sCount >= 12 && !lro && m.T > tc) { const pt = { key, Tr: m.T / tc, xi: fit.xi }, i = this.xiPts.findIndex(p => p.key === key);
         if (i >= 0) this.xiPts[i] = pt; else this.xiPts.push(pt); }
-    } else if (this.info.lattice === 'square') {
+    } else if (this.info.lattice === 'square' && !(this.p.J1 < 0 && this.p.dyn !== 'flip')) {
       const B = Scatter.blocks(this.info, m.spins, this.p.J1);
       if (!this.rgCur || this.rgCur.key !== key) {
         if (this.rgCur && this.rgCur.n > 8) this.rgOld = [this.rgCur, ...this.rgOld.filter(c => c.key !== this.rgCur.key && c.key !== key)].slice(0, 3);
@@ -580,7 +585,8 @@ class Lab {
       g.fillStyle = ink; g.fillText(d3 ? `מישור ${sg.plane} של המרחב ההפוך` : 'המרחב ההפוך (q)', W / 2, 9);
       const unit = d3 ? 'צלעות תא' : 'אתרים';
       g.direction = 'rtl';
-      const line = r.lro ? `נקודה חדה: סדר ארוך-טווח, עוצמה ${(r.sQ / this.info.N).toFixed(2)} ≈ ψ²` : `כתם רחב: אורך מתאם ξ ≈ ${r.xi.toFixed(1)} ${unit}`;
+      const two = this.info.nsub === 2 && Math.abs(this.p.xA - 0.5) < 0.01;      /* one peak carries all the order only with two sublattices at x = 1/2 */
+      const line = r.lro ? `נקודה חדה: סדר ארוך-טווח, עוצמה ${(r.sQ / this.info.N).toFixed(2)} ${two ? '≈' : '∝'} ψ²` : `כתם רחב: אורך מתאם ξ ≈ ${r.xi.toFixed(1)} ${unit}`;
       g.fillText(line, W / 2, y0 + P + 13);
       cv.setAttribute('aria-label', 'תבנית דיפרקציה: ' + line);
       return;
@@ -646,7 +652,7 @@ class Lab {
       this.ch2.opt = { x: 'T / Tc', y: d3 ? 'ξ (צלעות תא)' : 'ξ (אתרים)', xr: [0.95, 2.2], yr: [0, L / 2 * 1.1] };
       this.ch2.set(ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
       cap.innerHTML = 'מה שניסוי דיפרקציה היה רואה: התמרת פורייה של הסריג, S(q) = |Σ c<sub>j</sub> e<sup>iq·r</sup>|²/N, בסקאלה לוגריתמית. העיגולים הלבנים: נקודות Bragg של הסריג הבסיסי (הן שם תמיד). העיגול הירוק: נקודת הסופר-סריג, שקיימת רק בגלל הסדר. ' +
-        'מתחת ל-T<sub>c</sub> היא חדה ועוצמתה ≈ ψ². מעל T<sub>c</sub> נשאר כתם רחב (<b>פיזור קריטי</b>), ורוחבו הוא 1/ξ. שנו את הטמפרטורה מעל T<sub>c</sub>: כל טמפרטורה מוסיפה נקודה לגרף ξ. ממוצע על ' + (r ? r.n : 0) + ' תמונות.';
+        'מתחת ל-T<sub>c</sub> היא חדה ועוצמתה פרופורציונית ל-ψ² (בשני תת-סריגים ו-x = ½ היא שווה ל-ψ²; ב-Cu₃Au הסדר מתחלק בין כמה נקודות). מעל T<sub>c</sub> נשאר כתם רחב (<b>פיזור קריטי</b>), ורוחבו הוא 1/ξ. שנו את הטמפרטורה מעל T<sub>c</sub>: כל טמפרטורה מוסיפה נקודה לגרף ξ. ממוצע על ' + (r ? r.n : 0) + ' תמונות.';
     } else if (this.tab === 'rg') {
       const cur = this.rgCur, base = (this.rgB || []).map(b => Math.min(1, Math.sqrt(2 / Math.PI) / b.n)), xs = base.map((_, k) => k);
       const cols = [css('--s1'), css('--s2'), css('--s3'), muted], ser = [];
