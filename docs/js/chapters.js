@@ -1347,8 +1347,79 @@ const SECTIONS = [
       <p><b>החלפת שכנים:</b> רק שכנים מחליפים – כמו דיפוזיה. מתאים לקינטיקה. (⚙ הגדרות → דינמיקה)</p></div>
   </div>
   <div class="callout warn"><b>מה חסר:</b> בסגסוגת אמיתית אטומים זזים דרך <b>חללים</b> (vacancies), וקצב הדיפוזיה תלוי באנרגיית שפעול. לכן "צעד מונטה קרלו" אינו שנייה; כדי לתרגם לזמן אמיתי צריך מודל קינטי משלים.</div>
-  ${modelBox(['היווצרות תחומים, גבולות אנטי-פאזה, התגבשות (coarsening)'], ['זמן פיזיקלי (שניות) ומנגנון החללים', 'אנרגיית גבולות תלויה בשכנים שניים ובמאמצים'])}`,
-  setup(root, lab) { lab.clickSeg('color', 'domain'); } },
+  <h2>השוואת הקפאות: לאן מקררים, ובאיזו דרך</h2>
+  <p>כל כפתור מריץ ניסוי אחד בחלון הסימולציה (סריג 128×128, הרכב ½, <b>החלפת שכנים</b> כמו בדיפוזיה) ומוסיף את התוצאה כקו לגרפים. כך משווים על אותם צירים: הקפאה לעומק שונה, קירור איטי לאותה טמפרטורה, וחימום מהיר של גביש מסודר.</p>
+  <div class="scen">
+    <button class="btn bq" data-k="q20">הקפאה ל-0.2·T<sub>c</sub></button>
+    <button class="btn bq" data-k="q50">הקפאה ל-0.5·T<sub>c</sub></button>
+    <button class="btn bq" data-k="q80">הקפאה ל-0.8·T<sub>c</sub></button>
+    <button class="btn bq" data-k="q95">הקפאה ל-0.95·T<sub>c</sub></button>
+    <button class="btn bq" data-k="s20">קירור איטי ל-0.2·T<sub>c</sub></button>
+    <button class="btn bq" data-k="h150">גביש מסודר לחום 1.5·T<sub>c</sub></button>
+    <button class="btn bqclr">ניקוי הגרפים</button>
+  </div>
+  <div class="charts"><div class="chartbox tall"><canvas class="qk1"></canvas></div><div class="chartbox tall"><canvas class="qk2"></canvas></div></div>
+  <div class="card"><table class="t"><tr><th>ניסוי</th><th>ψ בסוף</th><th>אנרגיה עודפת בסוף</th><th>מה רואים</th></tr><tbody class="qktab"><tr><td colspan="4" class="cap">עוד לא הורץ ניסוי.</td></tr></tbody></table>
+    <p class="cap">אנרגיה עודפת = האנרגיה לאתר מעל הסדר המושלם (‎−2J בסריג ריבועי). בטמפרטורה נמוכה רובה יושב בגבולות בין תחומים; קרוב ל-T<sub>c</sub> ומעליו חלק גדול ממנה הוא תנודות תרמיות רגילות, ולכן משווים אותה רק בין ניסויים שמסתיימים באותה טמפרטורה.</p></div>
+  <details class="deep"><summary>מה רואים, ולמה (מדוד: 5 הרצות לכל ניסוי)</summary><div>
+    <ul>
+      <li><b>חימום מהיר של גביש מסודר:</b> ψ יורד מתחת ל-0.2 בתוך כ-10 צעדים. לאבד סדר קל: כל אטום יכול לקפוץ למקום ה"לא נכון" לבד.</li>
+      <li><b>הקפאה ל-0.5·T<sub>c</sub>:</b> בניית סדר איטית בהרבה. האנרגיה העודפת יורדת מ-0.6 אחרי 10 צעדים, ל-0.27 אחרי 100, ול-0.13 אחרי 1,500. סדר מקומי נוצר מהר בכל מקום, ואחר כך התחומים מתאחדים לאט, כי צריך להזיז את הגבולות ביניהם.</li>
+      <li><b>הקפאה רדודה (0.95·T<sub>c</sub>):</b> הכוח המניע קטן והתנודות גדולות. אחרי 1,500 צעדים ψ הוא בממוצע 0.58, בעוד שבשיווי משקל הוא 0.83 (יאנג).</li>
+      <li><b>הקפאה עמוקה (0.2·T<sub>c</sub>):</b> צעד שמעלה אנרגיה כמעט לא מתקבל, אבל צעד שלא משנה אנרגיה תמיד מתקבל. לכן הגבולות עדיין זזים והתחומים מתאחדים. מה שנשאר תקוע הם <b>אטומים בודדים במקום הלא נכון</b>: אנרגיה עודפת של כ-0.11 בסוף, למרות שבשיווי משקל היא כמעט אפס.</li>
+      <li><b>קירור איטי לאותה טמפרטורה:</b> בממוצע מעט פחות פגמים מהקפאה (0.093 מול 0.112), אבל ההבדל קטן מהפיזור בין הרצות. בסריג הקטן הזה הדרך משנה בעיקר את המסלול (הקווים בגרף), ופחות את המצב בסוף. בגביש אמיתי, גדול בהרבה ועם דיפוזיה איטית, הקפאה משאירה רשת עדינה של גבולות אנטי-פאזה שרואים במיקרוסקופ אלקטרונים.</li>
+    </ul>
+    <p class="cap"><b>זהירות עם ψ:</b> בסוף ניסוי ψ הוא לרוב כ-0.97 (תחום אחד) או כ-0.1–0.2 (שני תחומים גדולים בווריאנטים הפוכים, שמתקזזים), לפי מזל. לכן כדאי להסתכל גם על התמונה ועל האנרגיה העודפת. שיווי המשקל בסוף זהה לכל הדרכים לאותה טמפרטורה; ההבדל הוא <b>קינטי</b>, לא תרמודינמי.</p>
+  </div></details>
+  ${modelBox(['היווצרות תחומים, גבולות אנטי-פאזה, התגבשות (coarsening)', 'השוואה בין הקפאה לעומקים שונים, קירור איטי וחימום מהיר'], ['זמן פיזיקלי (שניות) ומנגנון החללים', 'אנרגיית גבולות תלויה בשכנים שניים ובמאמצים'])}`,
+  setup(root, lab) {
+    // quench comparison: each experiment runs in the page's simulation window and adds one line to the two charts
+    const RUNS = {
+      q20: { name: 'הקפאה ל-0.2', T0: 3, T1: 0.2, col: '--muted', n: 1500 },
+      q50: { name: 'הקפאה ל-0.5', T0: 3, T1: 0.5, col: '--s1', n: 1500 },
+      q80: { name: 'הקפאה ל-0.8', T0: 3, T1: 0.8, col: '--s3', n: 1500 },
+      q95: { name: 'הקפאה ל-0.95', T0: 3, T1: 0.95, col: '--s2', n: 1500 },
+      s20: { name: 'קירור איטי ל-0.2', T0: 1.3, T1: 0.2, col: '--muted', dash: [6, 4], n: 2000, slow: true },
+      h150: { name: 'מסודר לחום 1.5', T0: 0.3, T1: 1.5, col: '--bad', n: 1500, ordered: true },
+    };
+    const o1 = { x: 'צעדי מונטה קרלו (MCS) מתחילת הניסוי', y: 'ψ  (סדר ארוך-טווח)', yr: [0, 1.02], title: 'סדר מול זמן' },
+          o2 = { x: 'צעדי מונטה קרלו (MCS) מתחילת הניסוי', y: 'אנרגיה עודפת לאתר / J', yr: [0, 2.05], title: 'אנרגיה עודפת מול זמן (בעיקר גבולות)' };
+    const c1 = chartIn(root, '.qk1', o1, []), c2 = chartIn(root, '.qk2', o2, []);
+    let done = [], cur = null;
+    const verdict = (r, psi, ex) => r.k === 'h150' ? (psi < 0.2 ? 'הסדר קרס' : 'הסדר עוד לא קרס')
+      : r.k === 'q95' ? 'הסדר עוד נבנה לאט (ליד T<sub>c</sub>)'
+      : psi > 0.8 ? 'תחום אחד גדול'
+      : r.T1 <= 0.5 && ex < 0.17 ? 'כמעט הכול מסודר, בשני תחומים הפוכים (ψ מתקזז)' : 'תחומים שעוד מתאחדים';
+    const draw = () => {
+      const all = cur ? [...done, cur] : done, s = r => ({ name: r.name, x: r.t, color: css(r.col), dash: r.dash, width: 2 });
+      c1.set(all.map(r => ({ ...s(r), y: r.psi })), { legend: 'br' });
+      c2.set(all.map(r => ({ ...s(r), y: r.ex })), { legend: 'tr' });
+      root.querySelector('.qktab').innerHTML = done.length ? done.map(r => { const n = r.psi.length - 1;
+        return `<tr><td><i style="display:inline-block;width:14px;height:3px;vertical-align:middle;background:${css(r.col)}"></i> ${r.name}·T<sub>c</sub></td><td class="num">${r.psi[n].toFixed(2)}</td><td class="num">${r.ex[n].toFixed(3)}</td><td>${verdict(r, r.psi[n], r.ex[n])}</td></tr>`; }).join('')
+        : '<tr><td colspan="4" class="cap">עוד לא הורץ ניסוי.</td></tr>';
+    };
+    lab.listen(m => {
+      if (!cur || !m.running || m.t === cur.last) return;
+      if (cur.t0 === null) cur.t0 = m.t;
+      cur.last = m.t; cur.t.push(m.t - cur.t0); cur.psi.push(m.psi); cur.ex.push(m.e + 2);
+      if (m.t - cur.t0 >= cur.n) { lab.pause(); done = done.filter(r => r.k !== cur.k).concat(cur); cur = null; }
+      draw();
+    });
+    root.querySelectorAll('.bq').forEach(b => b.onclick = () => {
+      const k = b.dataset.k, R = RUNS[k];
+      lab.mount(labSlot(), { lattice: 'square', L: 128, xA: 0.5, local: true, Tr: R.T0, init: R.ordered ? 'ordered' : 'random', color: 'domain', tab: 'time', reload: true, autorun: false,
+        task: `${R.name}·Tc: צפו בתחומים בחלון, והקו מתווסף לגרפים למטה.` });
+      cur = null;
+      setTimeout(() => {      // the new lattice is ready: jump (or ramp) to the target and start counting
+        cur = { k, ...R, t: [], psi: [], ex: [], t0: null, last: -1 };
+        if (R.slow) { lab.run(); lab.ramp(-1, { lo: R.T1 * lab.tc(), hi: R.T0 * lab.tc(), mcs: 1000 }); }   // 1000 MCS down to the target, then 1000 MCS there
+        else { lab.setT(R.T1 * lab.tc(), true); lab.run(); }
+      }, 250);
+      lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    });
+    root.querySelector('.bqclr').onclick = () => { done = []; cur = null; draw(); };
+    this.leave = () => { cur = null; };
+  } },
 
 // ============================================================================ 10
 { id: 'hood', tq: 'איך יודעים שהמספרים על המעבר נכונים?', group: 'מאחורי הקלעים', title: 'מתחת למכסה: שיטה ואימות',

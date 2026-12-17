@@ -32,6 +32,7 @@
     await wait(1200);
     const res = { done: false, pass: false, chapters: [], errors };
     window.__selftest = res;
+    if (window.__lab) window.__lab.noPerfGuard = true;   // the test must not depend on how fast this machine draws
     const R = window.RESEARCH || {};
     const missing = REQUIRED.filter(k => !R[k]);
     if (missing.length) log('data', 'missing datasets: ' + missing.join(', '));
@@ -114,7 +115,7 @@
         else { const b = q('.' + a); if (!b) { log(where, 'missing button ' + a); continue; } b.click(); }
         await wait(700);
         const T1 = lab.p.T; await wait(700); const T2 = lab.p.T, dir = lab.rampDir;
-        const lo = 0.02 * lab.tc(), hi = lab.tMax(), tag = `${a} (T ${before.toFixed(2)}→${T2.toFixed(2)})`;
+        const lo = 0.02 * lab.tc(), hi = lab.tMax(), st = lab.st || {}, tag = `${a} (T ${before.toFixed(2)}→${T2.toFixed(2)}; ${lab.p.lattice} L${lab.p.L} tc ${lab.tc().toFixed(2)} eng.ramp ${st.ramp} id ${st.id}/${lab.cmdId} scan ${!!lab.scanning} loop ${!!lab.looping} run ${lab.running})`;
         const heatOn = q('.bheat').classList.contains('on'), coolOn = q('.bcool').classList.contains('on');
         if (heatOn !== (dir > 0) || coolOn !== (dir < 0)) log(where, `${tag}: button state does not match the ramp`);
         if (!lab.scanning && lab.running) {

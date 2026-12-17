@@ -378,7 +378,8 @@ class Lab {
       if (m.running && this._pt && m.t > this._pt.t) {
         const v = (m.t - this._pt.t) / ((now - this._pt.at) / 1000); this.mps = this.mps ? 0.9 * this.mps + 0.1 * v : v; }
       this._pt = { t: m.t, at: now };
-      this.st = m; this.p.T = m.T;
+      // a reply to an older command (sent before the latest T / ramp change) must not write its stale T back
+      this.st = m; if (m.id === undefined || !this.cmdId || m.id === this.cmdId) this.p.T = m.T;
       const tc = this.tc(), k = (this.p.J1 === 1 && this.p.J2 === 0) ? kelvin(this.p.lattice, this.p.xA) : null;
       const f = (v, d = 3) => (v === undefined ? '–' : v.toFixed(d));
       this.q('.rT').textContent = 'T = ' + f(m.T) + ' J'; this.q('.rTr').textContent = Math.abs(this.p.J1) > 0.02 ? f(m.T / tc, 2) : '–';
@@ -428,8 +429,10 @@ class Lab {
     this._ema = this._ema == null ? ms : 0.9 * this._ema + 0.1 * ms;
     this._nf = (this._nf || 0) + 1;
     if (this._nf < 30 || this._ema < 45) return;
+    // a hidden or background tab draws slowly for reasons that have nothing to do with the lattice; the selftest switches the guard off
+    if (document.hidden || this.noPerfGuard) return;
     const Ls = [...this.q('.selL').options].map(o => +o.value), i = Ls.indexOf(this.p.L);
-    if (i <= 0) return;
+    if (i <= 0 || Ls[i - 1] < 8) return;          // never below L = 8: smaller lattices no longer show a transition
     const L = Ls[i - 1], old = this.p.L; this._ema = null; this._nf = 0;
     const T = this.p.T, run = this.running, dir = this.rampDir;
     this.load({ L, T }); if (run) this.run(); if (dir) this.ramp(dir);
