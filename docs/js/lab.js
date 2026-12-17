@@ -125,7 +125,7 @@ class Lab {
       </div>
       <div class="lab-charts">
         <div class="charttabs">
-          <div class="seg" data-k="tab"><button data-v="time" class="on">📈 לאורך זמן</button><button data-v="scan">🌡 מול טמפרטורה</button><button data-v="hist">📊 התפלגות אנרגיה</button></div>
+          <div class="seg" data-k="tab"><button data-v="time" class="on">📈 לאורך זמן</button><button data-v="scan">🌡 מול טמפרטורה</button><button data-v="hist">📊 התפלגות אנרגיה</button><button data-v="diff" title="מה היה רואה ניסוי דיפרקציה (XRD / אלקטרונים) בסריג הזה">🔬 דיפרקציה</button><button data-v="rg" title="block spins: מקטינים את הסריג פי 3 שוב ושוב">🔍 זום אאוט</button></div>
           <span class="scanbtns" style="display:none">
             <button class="btn small bscanC">סרוק בקירור ↓</button>
             <button class="btn small bscanH">סרוק בחימום ↑</button>
@@ -133,7 +133,7 @@ class Lab {
           </span>
         </div>
         <div class="charts">
-          <div class="chartbox"><canvas class="ch1"></canvas></div>
+          <div class="chartbox"><canvas class="ch1"></canvas><canvas class="ci1" hidden role="img"></canvas></div>
           <div class="chartbox"><canvas class="ch2"></canvas></div>
         </div>
         <div class="cap chcap"></div>
@@ -146,7 +146,7 @@ class Lab {
     this.chMap = new Chart(q('.cmap'), { x: 'T / Tc', y: 'ψ', xr: [0, 2.2], yr: [0, 1.05] });
     this.engine = new Engine(m => this.onMsg(m));
     this.p = { lattice: 'square', L: 48, xA: 0.5, J1: 1, J2: 0, T: 1.5, init: 'random', local: false, dyn: 'exchange', h: 0, seed: 7 };
-    this.tab = 'time'; this.series = []; this.ehist = []; this.scanPts = []; this.running = false;
+    this.tab = 'time'; this.sAvg = null; this.xiPts = []; this.rgCur = null; this.rgOld = []; this.series = []; this.ehist = []; this.scanPts = []; this.running = false;
     this.bind();
   }
 
@@ -194,7 +194,7 @@ class Lab {
 
   fillSelects() {
     const q = this.q, lat = this.p.lattice;
-    const Ls = { square: [16, 24, 32, 48, 64, 96, 128], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20],
+    const Ls = { square: [16, 24, 32, 48, 64, 81, 96, 128], triangular: [12, 24, 36, 48, 60], sc: [8, 10, 12, 16, 20, 24], bcc: [6, 8, 10, 12, 14, 16, 20, 24], fcc: [4, 6, 8, 10, 12, 16, 20],
       chain: [64, 128, 256, 512], layered: [8, 12, 16, 20] }[lat];
     const Xs = { square: [[0.5, '1/2 (AB)'], [0.4, '0.40'], [0.3, '0.30']], triangular: [[1 / 3, '1/3'], [0.5, '1/2']],
       sc: [[0.5, '1/2']], bcc: [[0.5, '1/2 (CuZn)'], [0.4, '0.40']], fcc: [[0.25, '1/4 (Cu₃Au)'], [0.5, '1/2 (CuAu)'], [0.3, '0.30']],
@@ -212,6 +212,9 @@ class Lab {
     // colourings that read the sublattices mean nothing when like atoms cluster
     ['domain', 'phase'].forEach(v => { const b = this.el.querySelector(`.seg[data-k=color] button[data-v="${v}"]`); if (b) b.hidden = this.p.J1 < 0; });
     if (this.p.J1 < 0 && this.r2.mode !== 'species') this.clickSeg('color', 'species');
+    const tb = v => this.el.querySelector(`.seg[data-k=tab] button[data-v="${v}"]`);
+    tb('diff').hidden = lat === 'chain'; tb('rg').hidden = lat !== 'square';
+    if ((this.tab === 'diff' && lat === 'chain') || (this.tab === 'rg' && lat !== 'square')) this.clickSeg('tab', 'time');
     q('.selLat').value = lat;
     q('.selL').innerHTML = Ls.map(L => `<option ${L === this.p.L ? 'selected' : ''}>${L}</option>`).join('');
     q('.selX').innerHTML = Xs.map(([v, t]) => `<option value="${v}" ${Math.abs(v - this.p.xA) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('');
@@ -246,6 +249,7 @@ class Lab {
     if (Tr !== undefined) this.p.T = Tr * tc;
     this.pause(); this.mps = null; this._pt = null;      // speed differs between lattices
     this.engine.init({ ...this.p, phaseOn: this.r3 && this.r3.mode === 'phase' });
+    this.sAvg = null; this.xiPts = []; this.rgCur = null; this.rgOld = []; this.scCand = null;
     this.fillSelects(); this.resetSeries(); this.scanPts = [];
     this.updateTSlider();
   }
@@ -347,7 +351,10 @@ class Lab {
     this.draw();
   }
   setTab(v) {
-    this.tab = v; this.q('.scanbtns').style.display = v === 'scan' ? '' : 'none'; this.drawCharts();
+    this.tab = v; this.q('.scanbtns').style.display = v === 'scan' ? '' : 'none';
+    const img = v === 'diff' || v === 'rg'; this.q('.ch1').style.display = img ? 'none' : ''; this.q('.ci1').hidden = !img;
+    if (img && this.spins) { this._an = 0; this.analyse({ spins: this.spins, T: this.p.T }); }
+    this.drawCharts(); this.drawImg();
   }
   resetSeries() { this.series = []; this.ehist = []; if (!this.looping) this.loopPts = null; }
 
@@ -397,7 +404,7 @@ class Lab {
       if (m.phase) this.phase = m.phase;
       if (m.ordFrac !== undefined) this.q('.rof').textContent = Math.round(m.ordFrac * 100) + '%';
       if (this.looping) this.loopTick(m);
-      if (m.spins) { this.spins = m.spins; this.draw(); }
+      if (m.spins) { this.spins = m.spins; this.draw(); this.analyse(m); }
       (this.listeners || []).forEach(f => f(m, this));
       window.dispatchEvent(new CustomEvent('labstate', { detail: { m, lab: this } }));   // skins / achievements listen to this
       if (m.running) {
@@ -504,6 +511,96 @@ class Lab {
     this.q('.tmap-cap').innerHTML = cap;
   }
 
+
+  // ---- diffraction and block spins: computed from the lattice snapshots, only while their tab is open
+  analyse(m) {
+    if ((this.tab !== 'diff' && this.tab !== 'rg') || !this.info || !window.Scatter || !m.spins) return;
+    const now = performance.now(); if (now - (this._an || 0) < 180) return; this._an = now;
+    const tc = this.tc(), key = Math.round(m.T / tc * 50);          // bins of 0.02 Tc: the averages restart when T moves
+    if (this.tab === 'diff') {
+      if (this.info.dim < 2) return;
+      const g = Scatter.grid(this.info, m.spins), S = Scatter.sq(g);
+      if (!this.sAvg || this.sKey !== key || this.sAvg.length !== S.length) { this.sAvg = S; this.sCount = 1; this.sKey = key; }
+      else { this.sCount++; const a = Math.max(1 / this.sCount, 0.025);    /* running mean over the last ~40 snapshots */ for (let i = 0; i < S.length; i++) this.sAvg[i] += a * (S[i] - this.sAvg[i]); }
+      const sg = Math.sign(this.p.J1 || 1);
+      if (!this.scCand || this.scSign !== sg) { this.scCand = Scatter.candidates(this.info, this.p.J1); this.scSign = sg; }
+      const Q = Scatter.peak(this.sAvg, g, this.scCand), fit = Scatter.xi(this.sAvg, g, Q), sQ = this.sAvg[Q[0] * g.M + Q[1]];
+      const lro = fit.ratio > 3.5 || fit.xi > this.info.L / 4;       // the peak is as narrow as the lattice allows: long-range order
+      this.sGrid = g; this.sRes = { Q, xi: fit.xi, sQ, n: this.sCount, lro, Tr: m.T / tc };
+      if (this.sCount >= 12 && !lro && m.T > tc) { const pt = { key, Tr: m.T / tc, xi: fit.xi }, i = this.xiPts.findIndex(p => p.key === key);
+        if (i >= 0) this.xiPts[i] = pt; else this.xiPts.push(pt); }
+    } else if (this.info.lattice === 'square') {
+      const B = Scatter.blocks(this.info, m.spins, this.p.J1);
+      if (!this.rgCur || this.rgCur.key !== key) {
+        if (this.rgCur && this.rgCur.n > 8) this.rgOld = [this.rgCur, ...this.rgOld.filter(c => c.key !== this.rgCur.key && c.key !== key)].slice(0, 3);
+        this.rgCur = { key, Tr: m.T / tc, m: B.map(b => b.m), n: 1 };
+      } else { const c = this.rgCur; c.n++; const a = Math.max(1 / c.n, 0.05); B.forEach((b, k) => { c.m[k] += a * (b.m - c.m[k]); }); }
+      this.rgB = B;
+    }
+    this.drawImg(); this.drawCharts();
+  }
+  drawImg() {
+    const cv = this.q('.ci1'); if (cv.hidden || !this.el.isConnected) return;
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    const g = cv.getContext('2d'), css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const ink = css('--ink') || '#222', muted = css('--muted') || '#666';
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const say = t => { g.fillStyle = muted; g.fillText(t, W / 2, H / 2); };
+    if (this.tab === 'diff') {
+      const r = this.sRes, sg = this.sGrid;
+      if (!r || !sg || !this.sAvg) { cv.setAttribute('aria-label', 'תבנית דיפרקציה'); return say('הפעילו את הסימולציה: התבנית נבנית מהסריג החי'); }
+      const d3 = sg.dim === 3, qm = d3 ? 2.1 : 1.05, M = sg.M, f = d3 ? 2 / M : 1 / M, tri = sg.lattice === 'triangular';
+      const a2 = tri ? [0.5, Math.sqrt(3) / 2] : [0, 1], P = Math.min(W - 40, H - 44), x0 = (W - P) / 2, y0 = 20, R = 180;
+      const im = g.createImageData(R, R), lo = Math.log10(0.2), hi = Math.log10(Math.max(10, this.info.N)), S = this.sAvg;
+      for (let py = 0; py < R; py++) for (let px = 0; px < R; px++) {
+        const qx = ((px + 0.5) / R * 2 - 1) * qm, qy = (1 - (py + 0.5) / R * 2) * qm;
+        const u = qx, v = qx * a2[0] + qy * a2[1];                 // q.a1 and q.a2 (units 2pi/a)
+        const ka = ((Math.round(u / f) % M) + M) % M, kb = ((Math.round(v / f) % M) + M) % M;
+        const t = Math.max(0, Math.min(1, (Math.log10(Math.max(S[ka * M + kb], 0.2)) - lo) / (hi - lo)));
+        // detector-film ramp: near-black -> amber -> white
+        const c = t < 0.6 ? [12 + t / 0.6 * 218, 12 + t / 0.6 * 128, 22 + t / 0.6 * 8] : [230 + (t - 0.6) / 0.4 * 25, 140 + (t - 0.6) / 0.4 * 115, 30 + (t - 0.6) / 0.4 * 225];
+        const o = 4 * (py * R + px); im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255;
+      }
+      const off = document.createElement('canvas'); off.width = R; off.height = R; off.getContext('2d').putImageData(im, 0, 0);
+      g.imageSmoothingEnabled = true; g.drawImage(off, x0, y0, P, P);
+      const toPx = (qx, qy) => [x0 + (qx / qm + 1) / 2 * P, y0 + (1 - qy / qm) / 2 * P], inside = (qx, qy) => Math.abs(qx) <= qm && Math.abs(qy) <= qm;
+      // reciprocal-lattice points of the average lattice (fundamental Bragg peaks): small open rings
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
+      const b1 = sg.b1, b2 = sg.b2, ring = (qx, qy, rr) => { const [X, Y] = toPx(qx, qy); g.beginPath(); g.arc(X, Y, rr, 0, 2 * Math.PI); g.stroke(); };
+      if (!d3) { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const qx = i * b1[0] + j * b2[0], qy = i * b1[1] + j * b2[1]; if (inside(qx, qy)) ring(qx, qy, 4); } }
+      else if (sg.plane === '(h k 0)') for (let h = -2; h <= 2; h++) for (let k = -2; k <= 2; k++) {
+        const fund = this.info.lattice === 'bcc' ? (h + k) % 2 === 0 : (h % 2 === 0 && k % 2 === 0); if (fund) ring(h, k, 4); }
+      // the superlattice (or separation) peak that the numbers below are measured on, with its images
+      const q0 = Scatter.qOf(sg, ...r.Q); g.strokeStyle = css('--good') || '#2a2'; g.lineWidth = 1.5; g.setLineDash([3, 2]);
+      const per = d3 ? [[2, 0], [0, 2]] : [b1, b2];
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const qx = q0[0] + i * per[0][0] + j * per[1][0], qy = q0[1] + i * per[0][1] + j * per[1][1]; if (inside(qx, qy)) ring(qx, qy, 9); }
+      g.setLineDash([]);
+      g.fillStyle = ink; g.fillText(d3 ? `מישור ${sg.plane} של המרחב ההפוך` : 'המרחב ההפוך (q)', W / 2, 9);
+      const unit = d3 ? 'צלעות תא' : 'אתרים';
+      g.direction = 'rtl';
+      const line = r.lro ? `נקודה חדה: סדר ארוך-טווח, עוצמה ${(r.sQ / this.info.N).toFixed(2)} ≈ ψ²` : `כתם רחב: אורך מתאם ξ ≈ ${r.xi.toFixed(1)} ${unit}`;
+      g.fillText(line, W / 2, y0 + P + 13);
+      cv.setAttribute('aria-label', 'תבנית דיפרקציה: ' + line);
+      return;
+    }
+    // block spins
+    const B = this.rgB;
+    if (!B) { cv.setAttribute('aria-label', 'זום אאוט'); return say(this.info && this.info.lattice !== 'square' ? 'הזום אאוט זמין בסריג הריבועי' : 'הפעילו את הסימולציה'); }
+    const n = B.length, cols = 2, rows = Math.ceil(n / cols), gap = 10, P = Math.min((W - gap * (cols + 1)) / cols, (H - rows * 30) / rows);
+    const c1 = PALETTE.dom[0], c2 = PALETTE.dom[1];
+    B.forEach((b, k) => {
+      const cx = cols - 1 - (k % cols), cy = Math.floor(k / cols), X = gap + cx * (P + gap)   /* read right to left, like the page */ + (W - cols * P - (cols + 1) * gap) / 2, Y = cy * (P + 30) + 18;
+      const im = g.createImageData(b.n, b.n);
+      for (let i = 0; i < b.n * b.n; i++) { const c = b.s[i] > 0 ? c1 : c2, o = 4 * i; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; }
+      const off = document.createElement('canvas'); off.width = b.n; off.height = b.n; off.getContext('2d').putImageData(im, 0, 0);
+      g.imageSmoothingEnabled = false; g.drawImage(off, X, Y, P, P);
+      g.fillStyle = ink; g.font = '11px system-ui, sans-serif'; g.direction = 'rtl'; g.fillText(k === 0 ? `אטומים ${b.n}×${b.n}` : `רמה ${k}: ${b.n}×${b.n}`, X + P / 2, Y - 9);
+    });
+    cv.setAttribute('aria-label', 'זום אאוט: ' + B.map((b, k) => `רמה ${k} |m| = ${b.m.toFixed(2)}`).join(', '));
+  }
+
   drawCharts() {
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     const acc = css('--accent'), A = css('--A'), muted = css('--muted'), bad = css('--bad'), good = css('--good');
@@ -539,6 +636,26 @@ class Lab {
         const j = Math.abs(this.p.J1) || 1; ser2.push({ name: 'מדויק (שרשרת): בלי שום שיא חד', x: Tf, y: Tf.map(t => (j / t) ** 2 / Math.cosh(j / t) ** 2), color: muted, dash: [6, 4] }); }
       this.ch2.set(ser2, { vlines: ref ? [{ x: tc, label: 'Tc' }] : [], legend: ser2.length > 1 ? 'tr' : 'none' });
       cap.textContent = 'כל נקודה: הגעה לשיווי משקל ואז ממוצע על מאות צעדים. החום הסגולי מחושב מתנודות האנרגיה (תנודה–דיסיפציה). קו מקווקו: תאוריית השדה הממוצע של אותו מודל – שימו לב כמה היא מגזימה ב-Tc.';
+    } else if (this.tab === 'diff') {
+      const r = this.sRes, P = this.xiPts.slice().sort((a, b) => a.Tr - b.Tr), L = this.info ? this.info.L : 48, d3 = this.info && this.info.dim === 3;
+      const ser = [{ name: 'נמדד (התאמת אורנשטיין–צרניקה)', x: P.map(p => p.Tr), y: P.map(p => p.xi), color: css('--s1'), points: true }];
+      if (this.p.lattice === 'square' && this.p.J1 > 0.02 && Math.abs(this.p.xA - 0.5) < 0.01 && !this.p.h && !this.p.J2) {
+        const xs = [...Array(120).keys()].map(k => 1.005 + k / 119 * 1.2), j = this.p.J1;
+        ser.push({ name: 'מדויק (אונסאגר)', x: xs, y: xs.map(f => { const K = j / (f * tc); return 1 / (Math.log(1 / Math.tanh(K)) - 2 * K); }), color: css('--s2'), width: 1.5 }); }
+      ser.push({ name: 'L/2: מעבר לזה הסריג קטן מדי', x: [1, 2.2], y: [L / 2, L / 2], color: muted, dash: [5, 4], width: 1 });
+      this.ch2.opt = { x: 'T / Tc', y: d3 ? 'ξ (צלעות תא)' : 'ξ (אתרים)', xr: [0.95, 2.2], yr: [0, L / 2 * 1.1] };
+      this.ch2.set(ser, { vlines: [{ x: 1, label: 'Tc' }], legend: 'tr' });
+      cap.innerHTML = 'מה שניסוי דיפרקציה היה רואה: התמרת פורייה של הסריג, S(q) = |Σ c<sub>j</sub> e<sup>iq·r</sup>|²/N, בסקאלה לוגריתמית. העיגולים הלבנים: נקודות Bragg של הסריג הבסיסי (הן שם תמיד). העיגול הירוק: נקודת הסופר-סריג, שקיימת רק בגלל הסדר. ' +
+        'מתחת ל-T<sub>c</sub> היא חדה ועוצמתה ≈ ψ². מעל T<sub>c</sub> נשאר כתם רחב (<b>פיזור קריטי</b>), ורוחבו הוא 1/ξ. שנו את הטמפרטורה מעל T<sub>c</sub>: כל טמפרטורה מוסיפה נקודה לגרף ξ. ממוצע על ' + (r ? r.n : 0) + ' תמונות.';
+    } else if (this.tab === 'rg') {
+      const cur = this.rgCur, base = (this.rgB || []).map(b => Math.min(1, Math.sqrt(2 / Math.PI) / b.n)), xs = base.map((_, k) => k);
+      const cols = [css('--s1'), css('--s2'), css('--s3'), muted], ser = [];
+      [cur, ...this.rgOld].forEach((c, i) => { if (c) ser.push({ name: `${i ? '' : 'עכשיו: '}T = ${c.Tr.toFixed(2)}·Tc`, x: c.m.map((_, k) => k), y: c.m, color: cols[i], points: true, width: i ? 1.5 : 2.5 }); });
+      if (base.length) ser.push({ name: 'סריג אקראי לגמרי (רעש של מעט בלוקים)', x: xs, y: base, color: muted, dash: [5, 4], width: 1 });
+      this.ch2.opt = { x: 'רמת זום אאוט (כל רמה: פי 3)', y: '|m| של הבלוקים', xr: [-0.1, Math.max(1, xs.length - 1) + 0.1], yr: [0, 1.02] };
+      this.ch2.set(ser, { legend: 'tr' });
+      cap.innerHTML = 'זום אאוט של קדנוף (block spins): כל ריבוע של 3×3 מוחלף ברוב שלו, ושוב ושוב. בסדר AB הופכים קודם את הסימן בכל אתר שני, כך ש"מסודר" = כל הבלוקים באותו צבע. ' +
+        '<b>מתחת ל-T<sub>c</sub></b> כל זום אאוט מנקה את הרעש והסריג "זורם" לסדר מלא (|m| → 1). <b>מעל T<sub>c</sub></b> הוא זורם לאקראיות (הקו המקווקו). <b>בדיוק ב-T<sub>c</sub></b> התמונה נראית אותו דבר בכל קנה מידה: נקודת שבת. נסו שלוש טמפרטורות; הקווים נשמרים להשוואה. מומלץ L = 81 (3⁴).';
     } else {
       const E = this.ehist; if (E.length < 20) { this.ch1.set([]); this.ch2.set([]); cap.textContent = 'הפעילו את הסימולציה בטמפרטורה קבועה כדי לאסוף היסטוגרמה.'; return; }
       const lo = Math.min(...E), hi = Math.max(...E), nb = 30, w = (hi - lo) / nb || 1e-3, h = new Array(nb).fill(0);

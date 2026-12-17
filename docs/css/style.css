@@ -187,6 +187,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); direction: ltr; }
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .chartbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; height: 250px; }
 .chartbox canvas { width: 100%; height: 100%; display: block; direction: ltr; }
+.chartbox canvas[hidden] { display: none; }
 .chartbox.tall { height: 300px; }
 .cap { font-size: .86em; color: var(--muted); margin: 6px 4px 0; }
 
