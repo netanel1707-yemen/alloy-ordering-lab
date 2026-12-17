@@ -568,3 +568,11 @@ html .chapter .modelbox h4::before { content: none; }
 nav.toc a.page { font-weight: 600; margin-top: 10px; }
 nav.toc a.sub { padding-inline-start: 34px; font-size: 13.5px; color: var(--ink2); }
 @media (max-width: 980px) { nav.toc a.sub { display: none; } nav.toc a.page { margin-top: 0; } }
+
+/* quench comparison: a live copy of the lattice beside the buttons */
+.qkrow { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0 14px; }
+.qkview { margin: 0; flex: 0 0 auto; width: min(220px, 100%); }
+.qkmini { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: var(--card); image-rendering: pixelated; }
+.qkstat { margin-top: 6px; min-height: 2.6em; }
+.qkbtns { flex: 1 1 260px; margin: 0; align-content: flex-start; }
+.qkbtns .btn[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }

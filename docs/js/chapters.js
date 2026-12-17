@@ -1383,8 +1383,10 @@ const SECTIONS = [
   </div>
   <div class="callout warn"><b>מה חסר:</b> בסגסוגת אמיתית אטומים זזים דרך <b>חללים</b> (vacancies), וקצב הדיפוזיה תלוי באנרגיית שפעול. לכן "צעד מונטה קרלו" אינו שנייה; כדי לתרגם לזמן אמיתי צריך מודל קינטי משלים.</div>
   <h2>השוואת הקפאות: לאן מקררים, ובאיזו דרך</h2>
-  <p>כל כפתור מריץ ניסוי אחד בחלון הסימולציה (סריג 128×128, הרכב ½, <b>החלפת שכנים</b> כמו בדיפוזיה) ומוסיף את התוצאה כקו לגרפים. כך משווים על אותם צירים: הקפאה לעומק שונה, קירור איטי לאותה טמפרטורה, וחימום מהיר של גביש מסודר.</p>
-  <div class="scen">
+  <p>כל כפתור מריץ ניסוי אחד (סריג 128×128, הרכב ½, <b>החלפת שכנים</b> כמו בדיפוזיה) ומוסיף את התוצאה כקו לגרפים. כך משווים על אותם צירים: הקפאה לעומק שונה, קירור איטי לאותה טמפרטורה, וחימום מהיר של גביש מסודר. הסריג מוצג כאן ליד הכפתורים, כך שאפשר לעבור מניסוי לניסוי בלי לגלול.</p>
+  <div class="qkrow">
+  <figure class="qkview"><canvas class="qkmini" role="img" aria-label="הסריג של הניסוי הנוכחי"></canvas><figcaption class="cap qkstat" aria-live="polite">בחרו ניסוי.</figcaption></figure>
+  <div class="scen qkbtns">
     <button class="btn bq" data-k="q20">הקפאה ל-0.2·T<sub>c</sub></button>
     <button class="btn bq" data-k="q50">הקפאה ל-0.5·T<sub>c</sub></button>
     <button class="btn bq" data-k="q80">הקפאה ל-0.8·T<sub>c</sub></button>
@@ -1392,7 +1394,7 @@ const SECTIONS = [
     <button class="btn bq" data-k="s20">קירור איטי ל-0.2·T<sub>c</sub></button>
     <button class="btn bq" data-k="h150">גביש מסודר לחום 1.5·T<sub>c</sub></button>
     <button class="btn bqclr">ניקוי הגרפים</button>
-  </div>
+  </div></div>
   <div class="charts"><div class="chartbox tall"><canvas class="qk1"></canvas></div><div class="chartbox tall"><canvas class="qk2"></canvas></div></div>
   <div class="card"><table class="t"><tr><th>ניסוי</th><th>ψ בסוף</th><th>אנרגיה עודפת בסוף</th><th>מה רואים</th></tr><tbody class="qktab"><tr><td colspan="4" class="cap">עוד לא הורץ ניסוי.</td></tr></tbody></table>
     <p class="cap">אנרגיה עודפת = האנרגיה לאתר מעל הסדר המושלם (‎−2J בסריג ריבועי). בטמפרטורה נמוכה רובה יושב בגבולות בין תחומים; קרוב ל-T<sub>c</sub> ומעליו חלק גדול ממנה הוא תנודות תרמיות רגילות, ולכן משווים אותה רק בין ניסויים שמסתיימים באותה טמפרטורה.</p></div>
@@ -1437,9 +1439,22 @@ const SECTIONS = [
       if (!cur || !m.running || m.t === cur.last) return;
       if (cur.t0 === null) cur.t0 = m.t;
       cur.last = m.t; cur.t.push(m.t - cur.t0); cur.psi.push(m.psi); cur.ex.push(m.e + 2);
-      if (m.t - cur.t0 >= cur.n) { lab.pause(); done = done.filter(r => r.k !== cur.k).concat(cur); cur = null; }
+      const tt = m.t - cur.t0;
+      stat.innerHTML = `${cur.name}·T<sub>c</sub>: ${Math.min(tt, cur.n).toLocaleString()} / ${cur.n.toLocaleString()} צעדים · ψ = ${m.psi.toFixed(2)}`;
+      if (tt >= cur.n) { lab.pause(); stat.innerHTML = `${cur.name}·T<sub>c</sub>: הסתיים. בחרו ניסוי נוסף.`; done = done.filter(r => r.k !== cur.k).concat(cur); cur = null; mark(null); }
       draw();
     });
+    // a live copy of the simulation window beside the buttons, so switching experiments never scrolls the page
+    const mini = root.querySelector('.qkmini'), stat = root.querySelector('.qkstat');
+    const mark = k => root.querySelectorAll('.bq').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
+    const copy = () => { if (!mini.isConnected) return; requestAnimationFrame(copy);
+      if (!this._qkOn) return; const src = lab.r2 && lab.r2.cv; if (!src || !src.width) return;
+      const dpr = window.devicePixelRatio || 1, W = mini.clientWidth, H = mini.clientHeight;
+      if (mini.width !== Math.round(W * dpr) || mini.height !== Math.round(H * dpr)) { mini.width = Math.round(W * dpr); mini.height = Math.round(H * dpr); }
+      const g = mini.getContext('2d'), sw = src.width, sh = src.height, side = Math.min(sw, sh);
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, mini.width, mini.height);
+      g.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, mini.width, mini.height); };
+    copy();
     root.querySelectorAll('.bq').forEach(b => b.onclick = () => {
       const k = b.dataset.k, R = RUNS[k];
       lab.mount(labSlot(), { lattice: 'square', L: 128, xA: 0.5, local: true, Tr: R.T0, init: R.ordered ? 'ordered' : 'random', color: 'domain', tab: 'time', reload: true, autorun: false,
@@ -1450,10 +1465,10 @@ const SECTIONS = [
         if (R.slow) { lab.run(); lab.ramp(-1, { lo: R.T1 * lab.tc(), hi: R.T0 * lab.tc(), mcs: 1000 }); }   // 1000 MCS down to the target, then 1000 MCS there
         else { lab.setT(R.T1 * lab.tc(), true); lab.run(); }
       }, 250);
-      lab.el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      this._qkOn = true; mark(k); stat.innerHTML = `${R.name}·T<sub>c</sub>: מתחיל…`;
     });
-    root.querySelector('.bqclr').onclick = () => { done = []; cur = null; draw(); };
-    this.leave = () => { cur = null; };
+    root.querySelector('.bqclr').onclick = () => { done = []; cur = null; mark(null); stat.textContent = 'בחרו ניסוי.'; draw(); };
+    this.leave = () => { cur = null; this._qkOn = false; };
   } },
 
 // ============================================================================ 10
