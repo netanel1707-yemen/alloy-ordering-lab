@@ -1448,9 +1448,17 @@ const SECTIONS = [
     const mini = root.querySelector('.qkmini'), stat = root.querySelector('.qkstat');
     const mark = k => root.querySelectorAll('.bq').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
     const copy = () => { if (!mini.isConnected) return; requestAnimationFrame(copy);
-      if (!this._qkOn) return; const src = lab.r2 && lab.r2.cv; if (!src || !src.width) return;
       const dpr = window.devicePixelRatio || 1, W = mini.clientWidth, H = mini.clientHeight;
-      if (mini.width !== Math.round(W * dpr) || mini.height !== Math.round(H * dpr)) { mini.width = Math.round(W * dpr); mini.height = Math.round(H * dpr); }
+      if (!W) return;
+      if (mini.width !== Math.round(W * dpr) || mini.height !== Math.round(H * dpr)) { mini.width = Math.round(W * dpr); mini.height = Math.round(H * dpr); this._qkIdle = false; }
+      const src = lab.r2 && lab.r2.cv;
+      if (!this._qkOn || !src || !src.width) {          // nothing running yet: say what the box is for, instead of an empty square
+        if (this._qkIdle) return; this._qkIdle = true;
+        const g = mini.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+        g.fillStyle = css('--muted'); g.font = '14px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center'; g.direction = 'rtl';
+        g.fillText('כאן יופיע הסריג', W / 2, H / 2 - 9); g.fillText('של הניסוי שתבחרו', W / 2, H / 2 + 12);
+        g.setTransform(1, 0, 0, 1, 0, 0); return; }
+      this._qkIdle = false;
       const g = mini.getContext('2d'), sw = src.width, sh = src.height, side = Math.min(sw, sh);
       g.imageSmoothingEnabled = false; g.clearRect(0, 0, mini.width, mini.height);
       g.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, mini.width, mini.height); };
@@ -1467,8 +1475,8 @@ const SECTIONS = [
       }, 250);
       this._qkOn = true; mark(k); stat.innerHTML = `${R.name}·T<sub>c</sub>: מתחיל…`;
     });
-    root.querySelector('.bqclr').onclick = () => { done = []; cur = null; mark(null); stat.textContent = 'בחרו ניסוי.'; draw(); };
-    this.leave = () => { cur = null; this._qkOn = false; };
+    root.querySelector('.bqclr').onclick = () => { done = []; cur = null; mark(null); this._qkOn = false; this._qkIdle = false; stat.textContent = 'בחרו ניסוי.'; draw(); };
+    this.leave = () => { cur = null; this._qkOn = false; this._qkIdle = false; };
   } },
 
 // ============================================================================ 10
